@@ -28,7 +28,7 @@ use crossterm::{
         DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste,
         EnableFocusChange, EnableMouseCapture,
     },
-    execute,
+    execute, queue,
     terminal::{self, EnterAlternateScreen, LeaveAlternateScreen},
 };
 use std::io::{self, Write};
@@ -266,6 +266,13 @@ pub trait TerminalInterface {
     ///
     /// Returns an error if the cursor visibility cannot be changed.
     async fn hide_cursor(&mut self) -> Result<(), Error>;
+    /// Set the terminal window title.
+    ///
+    /// Does nothing by default, so existing implementations keep compiling.
+    async fn set_window_title(&mut self, _title: &str) -> Result<(), Error> {
+        Ok(())
+    }
+
     /// Clear the visible screen contents.
     ///
     /// Clears the entire visible screen, typically filling it with the
@@ -371,10 +378,12 @@ pub struct Terminal {
     alt_screen: bool,
     mouse_enabled: bool,
     focus_reporting: bool,
+    /// Whether bracketed paste mode is currently active
+    bracketed_paste: bool,
     cursor_visible: bool,
     output_writer: Option<Arc<Mutex<dyn AsyncWrite + Send + Unpin>>>,
     /// Reusable buffer for string operations to minimize allocations
-    render_buffer: String,
+    render_buffer: Vec<u8>,
 }
 
 impl Terminal {
@@ -390,9 +399,10 @@ impl Terminal {
             alt_screen: false,
             mouse_enabled: false,
             focus_reporting: false,
+            bracketed_paste: false,
             cursor_visible: true,
             output_writer,
-            render_buffer: String::with_capacity(8192), // Pre-allocate 8KB buffer
+            render_buffer: Vec::with_capacity(8192), // Pre-allocate 8KB buffer
         })
     }
 }
@@ -408,9 +418,10 @@ impl TerminalInterface for Terminal {
             alt_screen: false,
             mouse_enabled: false,
             focus_reporting: false,
+            bracketed_paste: false,
             cursor_visible: true,
             output_writer,
-            render_buffer: String::with_capacity(8192),
+            render_buffer: Vec::with_capacity(8192),
         })
     }
 
@@ -491,12 +502,18 @@ impl TerminalInterface for Terminal {
     }
 
     async fn enable_bracketed_paste(&mut self) -> Result<(), Error> {
-        execute!(io::stdout(), EnableBracketedPaste)?;
+        if !self.bracketed_paste {
+            execute!(io::stdout(), EnableBracketedPaste)?;
+            self.bracketed_paste = true;
+        }
         Ok(())
     }
 
     async fn disable_bracketed_paste(&mut self) -> Result<(), Error> {
-        execute!(io::stdout(), DisableBracketedPaste)?;
+        if self.bracketed_paste {
+            execute!(io::stdout(), DisableBracketedPaste)?;
+            self.bracketed_paste = false;
+        }
         Ok(())
     }
 
@@ -521,61 +538,46 @@ impl TerminalInterface for Terminal {
         Ok(())
     }
 
-    async fn render(&mut self, content: &str) -> Result<(), Error> {
-        use crossterm::cursor::MoveTo;
-        use crossterm::terminal::{Clear, ClearType};
+    async fn set_window_title(&mut self, title: &str) -> Result<(), Error> {
+        execute!(io::stdout(), terminal::SetTitle(title))?;
+        Ok(())
+    }
 
-        if let Some(writer) = &mut self.output_writer {
+    async fn render(&mut self, content: &str) -> Result<(), Error> {
+        // Build the whole frame first and write it once. Flushing the clear
+        // separately shows a blank screen between frames, which flickers.
+        self.render_buffer.clear();
+        if self.output_writer.is_some() {
+            self.render_buffer.extend_from_slice(b"\x1b[H\x1b[2J");
+        } else {
+            // `queue!` rather than raw escapes: on consoles without ANSI
+            // support crossterm calls the Windows API here instead.
+            queue!(
+                self.render_buffer,
+                crossterm::cursor::MoveTo(0, 0),
+                terminal::Clear(terminal::ClearType::All)
+            )?;
+        }
+
+        // Raw mode does not translate newlines.
+        for (i, line) in content.split('\n').enumerate() {
+            if i > 0 {
+                self.render_buffer.extend_from_slice(b"\r\n");
+            }
+            self.render_buffer.extend_from_slice(line.as_bytes());
+        }
+
+        if let Some(writer) = &self.output_writer {
             use tokio::io::AsyncWriteExt;
 
-            // Pre-allocate buffer for efficient rendering
-            self.render_buffer.clear();
-
-            // Reserve space for the clear sequence plus content
-            let estimated_size = 8 + content.len() + content.chars().filter(|&c| c == '\n').count();
-            self.render_buffer.reserve(estimated_size);
-
-            // Add clear sequence
-            self.render_buffer.push_str("\x1b[H\x1b[2J");
-
-            // Efficiently replace newlines by iterating through chars
-            for ch in content.chars() {
-                if ch == '\n' {
-                    self.render_buffer.push_str("\r\n");
-                } else {
-                    self.render_buffer.push(ch);
-                }
-            }
-
-            writer
-                .lock()
-                .await
-                .write_all(self.render_buffer.as_bytes())
-                .await?;
-            writer.lock().await.flush().await?;
+            // One lock for write and flush, so other holders cannot interleave.
+            let mut writer = writer.lock().await;
+            writer.write_all(&self.render_buffer).await?;
+            writer.flush().await?;
         } else {
-            // Move cursor to top-left and clear entire screen
-            execute!(io::stdout(), MoveTo(0, 0))?;
-            execute!(io::stdout(), Clear(ClearType::All))?;
-
-            // Pre-allocate buffer for efficient rendering
-            self.render_buffer.clear();
-
-            // Reserve space for content plus newline replacements
-            let estimated_size = content.len() + content.chars().filter(|&c| c == '\n').count();
-            self.render_buffer.reserve(estimated_size);
-
-            // Efficiently replace newlines by iterating through chars
-            for ch in content.chars() {
-                if ch == '\n' {
-                    self.render_buffer.push_str("\r\n");
-                } else {
-                    self.render_buffer.push(ch);
-                }
-            }
-
-            print!("{}", self.render_buffer);
-            io::stdout().flush()?;
+            let mut out = io::stdout().lock();
+            out.write_all(&self.render_buffer)?;
+            out.flush()?;
         }
         Ok(())
     }
@@ -596,6 +598,9 @@ impl Drop for Terminal {
         }
         if self.focus_reporting {
             let _ = execute!(io::stdout(), DisableFocusChange);
+        }
+        if self.bracketed_paste {
+            let _ = execute!(io::stdout(), DisableBracketedPaste);
         }
         if self.alt_screen {
             let _ = execute!(io::stdout(), LeaveAlternateScreen);
@@ -704,8 +709,9 @@ impl TerminalInterface for DummyTerminal {
     async fn render(&mut self, content: &str) -> Result<(), Error> {
         if let Some(writer) = &mut self.output_writer {
             use tokio::io::AsyncWriteExt;
-            writer.lock().await.write_all(content.as_bytes()).await?;
-            writer.lock().await.flush().await?;
+            let mut writer = writer.lock().await;
+            writer.write_all(content.as_bytes()).await?;
+            writer.flush().await?;
         }
         Ok(())
     }

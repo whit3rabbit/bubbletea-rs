@@ -69,7 +69,7 @@
 //! }
 //! ```
 
-use thiserror::Error;
+use std::fmt;
 
 /// The main error type for `bubbletea-rs` operations.
 ///
@@ -105,65 +105,87 @@ use thiserror::Error;
 ///     Program::<MyModel>::builder().build()
 /// }
 /// ```
-#[derive(Debug, Error)]
+#[derive(Debug)]
 pub enum Error {
     /// Represents a program panic, similar to Go's `ErrProgramPanic`.
     /// This error is typically caught by the `Program` and indicates an unrecoverable
     /// error within the model's `update` or `view` methods.
-    #[error("Program panic: {0}")]
     ProgramPanic(String),
 
     /// Indicates that the program was explicitly killed, similar to Go's `ErrProgramKilled`.
     /// This can happen if the `kill()` method is called on the `Program`.
-    #[error("Program was killed")]
     ProgramKilled,
 
     /// Indicates that the program was interrupted, similar to Go's `ErrInterrupted`.
     /// This typically occurs when an interrupt signal (e.g., Ctrl+C) is received.
-    #[error("Program was interrupted")]
     Interrupted,
 
     /// Represents an I/O error, wrapping `std::io::Error`.
     /// This can occur during terminal operations, file access, or network communication.
-    #[error("I/O error: {0}")]
-    Io(#[from] std::io::Error),
+    Io(std::io::Error),
 
     /// Represents an error specifically related to terminal operations.
     /// This can include issues with raw mode, alternate screen, or cursor manipulation.
-    #[error("Terminal error: {0}")]
     Terminal(String),
 
     /// Indicates a failure when sending a message through an MPSC channel.
     /// This usually means the receiving end of the channel has been dropped.
-    #[error("Channel send error")]
     ChannelSend,
 
     /// Indicates a failure when receiving a message from an MPSC channel.
     /// This usually means the sending end of the channel has been dropped.
-    #[error("Channel receive error")]
     ChannelReceive,
 
     /// Represents a configuration error, typically from the `ProgramBuilder`.
     /// This can occur if invalid or inconsistent configuration options are provided.
-    #[error("Configuration error: {0}")]
     Configuration(String),
 
     /// Represents an error during the execution of a command.
     /// This can include failures when spawning external processes or issues with command output.
-    #[error("Command execution error: {0}")]
     CommandExecution(String),
 
     /// Represents a generic send error, used when a message fails to be sent.
-    #[error("Send error")]
     SendError,
 
     /// Bounded channel is full (backpressure). The message could not be enqueued.
-    #[error("Channel is full")]
     ChannelFull,
 
     /// Channel is closed; no receivers (or senders) are available.
-    #[error("Channel is closed")]
     ChannelClosed,
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Error::ProgramPanic(e) => write!(f, "Program panic: {e}"),
+            Error::ProgramKilled => f.write_str("Program was killed"),
+            Error::Interrupted => f.write_str("Program was interrupted"),
+            Error::Io(e) => write!(f, "I/O error: {e}"),
+            Error::Terminal(e) => write!(f, "Terminal error: {e}"),
+            Error::ChannelSend => f.write_str("Channel send error"),
+            Error::ChannelReceive => f.write_str("Channel receive error"),
+            Error::Configuration(e) => write!(f, "Configuration error: {e}"),
+            Error::CommandExecution(e) => write!(f, "Command execution error: {e}"),
+            Error::SendError => f.write_str("Send error"),
+            Error::ChannelFull => f.write_str("Channel is full"),
+            Error::ChannelClosed => f.write_str("Channel is closed"),
+        }
+    }
+}
+
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Error::Io(e) => Some(e),
+            _ => None,
+        }
+    }
+}
+
+impl From<std::io::Error> for Error {
+    fn from(err: std::io::Error) -> Self {
+        Error::Io(err)
+    }
 }
 
 /// Implements conversion from `tokio::sync::mpsc::error::SendError<T>` to `Error::ChannelSend`.

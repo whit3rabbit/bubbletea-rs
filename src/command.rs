@@ -14,7 +14,6 @@ use std::process::Command as StdCommand;
 use std::sync::OnceLock;
 use std::time::Duration;
 use tokio::process::Command as TokioCommand;
-use tokio::time::interval;
 use tokio_util::sync::CancellationToken;
 
 /// A command represents an asynchronous operation that may produce a message.
@@ -139,8 +138,13 @@ pub fn interrupt() -> Cmd {
 
 /// Creates a command that suspends the application.
 ///
-/// This command sends a `SuspendMsg` to the program, which can be used
-/// to temporarily pause the application and release terminal control.
+/// The program restores the terminal and stops its process group, like Ctrl+Z
+/// does in a normal shell command. When it is resumed (for example with `fg`),
+/// the model receives `SuspendMsg`, `ResumeMsg` and a `WindowSizeMsg`, in that
+/// order.
+///
+/// Windows has no job control. There the program keeps running and the model
+/// receives the same messages right away.
 pub fn suspend() -> Cmd {
     Box::pin(async { Some(Box::new(SuspendMsg) as Msg) })
 }
@@ -320,11 +324,7 @@ where
     F: Fn(Duration) -> Msg + Send + 'static,
 {
     Box::pin(async move {
-        let mut ticker = interval(duration);
-        // The first tick completes immediately; advance once to move to the start
-        ticker.tick().await; // consume the immediate tick
-                             // Now wait for one full duration before emitting
-        ticker.tick().await;
+        tokio::time::sleep(duration).await;
         Some(f(duration))
     })
 }

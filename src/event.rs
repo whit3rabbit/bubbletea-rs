@@ -84,6 +84,18 @@ impl EventSender {
         }
     }
 
+    /// Sends a message, waiting for space if a bounded channel is full.
+    ///
+    /// Tasks must use this instead of [`EventSender::send`], which drops the
+    /// message when the queue is full. The event loop itself must not: it is the
+    /// only consumer, so waiting there would deadlock.
+    pub(crate) async fn send_wait(&self, msg: Msg) -> Result<(), crate::Error> {
+        match self {
+            EventSender::Unbounded(tx) => tx.send(msg).map_err(|_| crate::Error::ChannelClosed),
+            EventSender::Bounded(tx) => tx.send(msg).await.map_err(|_| crate::Error::ChannelClosed),
+        }
+    }
+
     /// Check if the sender is closed.
     ///
     /// Returns `true` if the receiver side of the channel has been dropped,

@@ -50,8 +50,8 @@
 //! ```
 
 use crate::{Error, KeyMsg, MouseMsg, WindowSizeMsg};
-use crossterm::event::{Event, EventStream, KeyCode, KeyModifiers};
-use futures::StreamExt;
+use crossterm::event::{Event, EventStream, KeyCode, KeyEventKind, KeyModifiers};
+use futures_core::Stream;
 use std::pin::Pin;
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 
@@ -227,29 +227,23 @@ impl InputHandler {
     async fn run_terminal_input(event_tx: crate::event::EventSender) -> Result<(), Error> {
         let mut event_stream = EventStream::new();
 
-        while let Some(event) = event_stream.next().await {
+        while let Some(event) =
+            std::future::poll_fn(|cx| Pin::new(&mut event_stream).poll_next(cx)).await
+        {
             match event {
                 Ok(Event::Key(key_event)) => {
+                    // Windows, and terminals with the kitty keyboard protocol
+                    // enabled, also report releases. Forwarding them would
+                    // double every key.
+                    if key_event.kind == KeyEventKind::Release {
+                        continue;
+                    }
                     let msg = KeyMsg {
                         key: key_event.code,
                         modifiers: key_event.modifiers,
                     };
-
-                    // Skip key_event.is_release() on Windows to prevent double keys
-                    #[cfg(target_os = "windows")]
-                    {
-                        if key_event.is_press() {
-                            if event_tx.send(Box::new(msg)).is_err() {
-                                break;
-                            }
-                        }
-                    }
-
-                    #[cfg(not(target_os = "windows"))]
-                    {
-                        if event_tx.send(Box::new(msg)).is_err() {
-                            break;
-                        }
+                    if event_tx.send_wait(Box::new(msg)).await.is_err() {
+                        break;
                     }
                 }
                 Ok(Event::Mouse(mouse_event)) => {
@@ -259,31 +253,31 @@ impl InputHandler {
                         button: mouse_event.kind,
                         modifiers: mouse_event.modifiers,
                     };
-                    if event_tx.send(Box::new(msg)).is_err() {
+                    if event_tx.send_wait(Box::new(msg)).await.is_err() {
                         break;
                     }
                 }
                 Ok(Event::Resize(width, height)) => {
                     let msg = WindowSizeMsg { width, height };
-                    if event_tx.send(Box::new(msg)).is_err() {
+                    if event_tx.send_wait(Box::new(msg)).await.is_err() {
                         break;
                     }
                 }
                 Ok(Event::FocusGained) => {
                     let msg = crate::FocusMsg;
-                    if event_tx.send(Box::new(msg)).is_err() {
+                    if event_tx.send_wait(Box::new(msg)).await.is_err() {
                         break;
                     }
                 }
                 Ok(Event::FocusLost) => {
                     let msg = crate::BlurMsg;
-                    if event_tx.send(Box::new(msg)).is_err() {
+                    if event_tx.send_wait(Box::new(msg)).await.is_err() {
                         break;
                     }
                 }
                 Ok(Event::Paste(pasted_text)) => {
                     let msg = crate::event::PasteMsg(pasted_text);
-                    if event_tx.send(Box::new(msg)).is_err() {
+                    if event_tx.send_wait(Box::new(msg)).await.is_err() {
                         break;
                     }
                 }
@@ -341,12 +335,12 @@ impl InputHandler {
                 Ok(0) => break, // EOF
                 Ok(_) => {
                     // Process each character in the line as a separate key event
-                    for ch in line.trim().chars() {
+                    for ch in line.trim_end_matches(['\r', '\n']).chars() {
                         let msg = KeyMsg {
                             key: KeyCode::Char(ch),
                             modifiers: KeyModifiers::NONE,
                         };
-                        if event_tx.send(Box::new(msg)).is_err() {
+                        if event_tx.send_wait(Box::new(msg)).await.is_err() {
                             return Ok(());
                         }
                     }
@@ -357,7 +351,7 @@ impl InputHandler {
                             key: KeyCode::Enter,
                             modifiers: KeyModifiers::NONE,
                         };
-                        if event_tx.send(Box::new(msg)).is_err() {
+                        if event_tx.send_wait(Box::new(msg)).await.is_err() {
                             return Ok(());
                         }
                     }

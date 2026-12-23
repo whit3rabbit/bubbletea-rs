@@ -9,7 +9,6 @@ path = "main.rs"
 
 [dependencies]
 bubbletea-rs = { path = "../.." }
-crossterm = "0.29"
 tokio = { version = "1.55", features = ["full"] }
 bubbletea-widgets = "0.1.12"
 lipgloss-extras = { version = "0.1.1", features = ["full"] }
