@@ -91,16 +91,15 @@ testing = []
 
 [dependencies]
 crossterm = { version = "0.29.0", features = ["event-stream"] }
-tokio = { version = "1.47.0", features = ["full"], optional = true }
-async-std = { version = "1.12", optional = true }
-thiserror = "2.0.14"
+tokio = { version = "1.55.0", features = ["full"], optional = true }
+async-std = { version = "1.13", optional = true }
+thiserror = "2.0.24"
 anyhow = "1.0"
 log = { version = "0.4", optional = true }
 futures = "0.3"
 tokio-util = "0.7"
-pin-project = "1.0"
-parking_lot = "0.12.1"
-async-trait = "0.1.80"
+pin-project = "1.2"
+async-trait = "0.1.92"
 
 [dev-dependencies]
 anyhow = "1.0"

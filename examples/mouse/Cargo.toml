@@ -9,5 +9,5 @@ path = "main.rs"
 
 [dependencies]
 bubbletea-rs = { path = "../../" }
-tokio = { version = "1.25.0", features = ["full"] }
+tokio = { version = "1.55.0", features = ["full"] }
 crossterm = "0.29"

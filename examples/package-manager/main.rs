@@ -33,7 +33,7 @@ use lipgloss_extras::lipgloss::{Color, Style};
 
 // Standard library imports for randomization and timing
 use rand::prelude::SliceRandom;
-use rand::Rng;
+use rand::RngExt;
 use std::time::Duration;
 
 // =============================================================================
@@ -277,7 +277,7 @@ impl PackageManagerModel {
     /// In a real app, this would be an actual async operation using tokio.
     fn download_and_install(pkg: String) -> Cmd {
         // Simulate download/install time with random delay (matching Go)
-        let delay = Duration::from_millis(rand::thread_rng().gen_range(100..=600));
+        let delay = Duration::from_millis(rand::rng().random_range(100..=600));
         tick(delay, move |_| {
             Box::new(InstalledPkgMsg(pkg.clone())) as Msg
         })
@@ -532,7 +532,7 @@ fn get_packages() -> Vec<String> {
         "libyuzu".to_string(),
     ];
 
-    let mut rng = rand::thread_rng();
+    let mut rng = rand::rng();
     let mut shuffled = packages.clone();
     shuffled.shuffle(&mut rng);
 
@@ -543,9 +543,9 @@ fn get_packages() -> Vec<String> {
             format!(
                 "{}-{}.{}.{}",
                 pkg,
-                rng.gen_range(0..10),
-                rng.gen_range(0..10),
-                rng.gen_range(0..10)
+                rng.random_range(0..10),
+                rng.random_range(0..10),
+                rng.random_range(0..10)
             )
         })
         .collect()
