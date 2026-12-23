@@ -753,6 +753,9 @@ impl<M: Model> Program<M> {
             msg = returned;
             if invalidated || msg.is::<WindowSizeMsg>() {
                 last_view = None; // The screen no longer matches the last frame
+                if let Some(terminal) = &mut self.terminal {
+                    terminal.invalidate();
+                }
             }
 
             let is_quit = msg.is::<QuitMsg>();

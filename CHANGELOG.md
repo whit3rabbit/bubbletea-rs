@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 - `progress` module, standard library only: `bar()`, `Rate` (smoothed speed and time left), `format_bytes()` and `format_duration()`
 
 ### Changed
+- Only the lines that changed since the last frame are written to the terminal. Frames with lines that may wrap, tabs, links or styles that span lines are still drawn whole, and so are all frames of a custom output writer. Programs that print to the terminal themselves while running need `clear_screen()` afterwards
 - Models receive a `WindowSizeMsg` before the first frame, as in Go. Not sent with a custom output writer
 - Frames are redrawn in place. Only the first one, and those after a clear, an alt screen switch or a resume, clear the whole screen
 - Views taller than the terminal lose their top lines instead of scrolling, as in Go

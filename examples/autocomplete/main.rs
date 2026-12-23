@@ -16,7 +16,7 @@
 //! crate at once will prevent `downcast_ref::<KeyMsg>()` from matching in
 //! widget code. See this example's README “Troubleshooting” for details.
 
-use bubbletea_rs::command::batch;
+use bubbletea_rs::command::{batch, clear_screen};
 use bubbletea_rs::{quit, Cmd, KeyMsg, Model, Msg, Program};
 use bubbletea_widgets::{help, key, textinput};
 use lipgloss_extras::lipgloss::{Color, Style};
@@ -135,7 +135,8 @@ impl Model for AutocompleteModel {
         if let Some(GotReposErrMsg(err)) = msg.downcast_ref::<GotReposErrMsg>().cloned() {
             // Keep running; just show no suggestions and append an error note in the view
             eprintln!("error fetching repos: {}", err);
-            return None;
+            // That went over the last frame, so draw all of it again.
+            return Some(clear_screen());
         }
 
         // Check if this is a quit key. We still delegate to the text input first
