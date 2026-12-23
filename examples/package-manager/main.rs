@@ -4,7 +4,7 @@
 //!
 //! ## Key Components Demonstrated:
 //! - **Custom Spinner**: Hand-built spinner component with lipgloss styling
-//! - **Animated Progress Bar**: Custom progress with gradient rendering using bubbletea-rs::gradient
+//! - **Animated Progress Bar**: Custom progress with gradient rendering using bubbletea_rs::progress
 //! - **Dynamic List Building**: Maintaining completed items in model state (not printf)
 //! - **Complex Layout**: Width-aware text truncation and gap calculation
 //! - **Multi-Command Coordination**: Using `batch()` for concurrent commands
@@ -22,7 +22,7 @@
 //! Usage: cargo run
 
 // bubbletea-rs core imports for MVU pattern
-use bubbletea_rs::gradient::gradient_filled_segment; // Built-in gradient helper for progress bars
+use bubbletea_rs::progress::bar; // Bar with the built-in gradient
 use bubbletea_rs::{batch, quit, tick, Cmd, KeyMsg, Model, Msg, Program, WindowSizeMsg};
 
 // crossterm for keyboard input handling
@@ -138,7 +138,7 @@ impl Spinner {
 /// This demonstrates smooth percentage animations using:
 /// - target_percent vs current_percent for tweening
 /// - 60fps frame updates with ProgressFrameMsg
-/// - Built-in gradient rendering with gradient_filled_segment()
+/// - Built-in gradient rendering with progress::bar()
 /// - Non-blocking animation that doesn't interfere with other updates
 #[derive(Debug)]
 pub struct Progress {
@@ -146,6 +146,7 @@ pub struct Progress {
     current_percent: f64, // Currently displayed percentage (animated)
     target_percent: f64,  // Target percentage (set immediately)
     animation_speed: f64, // How fast to animate between current and target
+    animating: bool,      // Whether a ProgressFrameMsg is already on its way
 }
 
 impl Progress {
@@ -155,6 +156,7 @@ impl Progress {
             current_percent: 0.0,
             target_percent: 0.0,
             animation_speed: 0.15,
+            animating: false,
         }
     }
 
@@ -167,8 +169,15 @@ impl Progress {
     pub fn set_percent(&mut self, percent: f64) -> Option<Cmd> {
         self.target_percent = percent.clamp(0.0, 1.0);
 
+        // A running animation picks up the new target by itself. Starting a
+        // second timer chain would make every later frame arrive twice.
+        if self.animating {
+            return None;
+        }
+
         // If we need to animate, start frame messages
-        if (self.current_percent - self.target_percent).abs() > 0.001 {
+        self.animating = (self.current_percent - self.target_percent).abs() > 0.001;
+        if self.animating {
             Some(tick(Duration::from_millis(16), |_| {
                 Box::new(ProgressFrameMsg) as Msg
             })) // ~60fps for smooth animation
@@ -185,6 +194,7 @@ impl Progress {
 
             if step.abs() < 0.001 {
                 self.current_percent = self.target_percent;
+                self.animating = false;
                 None // Animation complete
             } else {
                 self.current_percent += step;
@@ -194,6 +204,7 @@ impl Progress {
                 }))
             }
         } else {
+            self.animating = false;
             None // No animation needed
         }
     }
@@ -201,18 +212,11 @@ impl Progress {
     /// Render progress bar with gradient (without percentage, matching Go)
     ///
     /// ## bubbletea-rs Pattern: Built-in Gradient Helper
-    /// Uses bubbletea-rs::gradient::gradient_filled_segment() to create
+    /// Uses bubbletea_rs::progress::bar() to create
     /// the same gradient colors as Charm's default (pink to yellow).
     /// This ensures visual consistency across different examples.
     pub fn view(&self) -> String {
-        let percent = self.current_percent.clamp(0.0, 1.0);
-        let filled_width = (self.width as f64 * percent).round() as usize;
-        let empty_width = self.width.saturating_sub(filled_width);
-
-        // Use gradient for filled portion (matching Go's WithDefaultGradient)
-        let filled_str = gradient_filled_segment(filled_width, '█');
-        let empty_str = '░'.to_string().repeat(empty_width);
-        format!("{}{}", filled_str, empty_str)
+        bar(self.width, self.current_percent)
     }
 }
 

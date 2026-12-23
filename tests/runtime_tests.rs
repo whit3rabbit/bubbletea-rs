@@ -312,6 +312,112 @@ async fn a_frame_is_one_write() {
     assert_eq!(writes, vec![b"\x1b[H\x1b[2Ja\r\nb\r\n".to_vec()]);
 }
 
+// Terminals may save the screen to the scrollback on every full clear, so only
+// the first frame may use one.
+#[tokio::test]
+async fn later_frames_are_drawn_in_place() {
+    use bubbletea_rs::{Terminal, TerminalInterface};
+    let rec = Recorder::default();
+    let mut term = Terminal::new(Some(std::sync::Arc::new(tokio::sync::Mutex::new(
+        rec.clone(),
+    ))))
+    .unwrap();
+    for view in ["a\nb", "c", "d"] {
+        term.render(view).await.unwrap();
+    }
+    let writes = rec.0.lock().unwrap().clone();
+    let full_clear = |w: &Vec<u8>| w.windows(4).any(|w| w == b"\x1b[2J");
+    assert!(full_clear(&writes[0]));
+    assert_eq!(writes[1], b"\x1b[2;1H\x1b[J\x1b[1;1H\x1b[2Kc");
+    assert_eq!(writes[2], b"\x1b[2;1H\x1b[J\x1b[1;1H\x1b[2Kd");
+}
+
+// Go sends the size at startup. Without it, layouts keep their built-in default
+// until the user happens to resize. Needs a terminal, so the test re-runs itself
+// inside a pseudo-terminal of a known size.
+#[cfg(unix)]
+mod startup_size {
+    use super::*;
+    use bubbletea_rs::WindowSizeMsg;
+    use std::os::fd::{FromRawFd, OwnedFd};
+    use std::os::unix::process::CommandExt;
+
+    const CHILD: &str = "BUBBLETEA_SIZE_CHILD";
+
+    struct Size(Vec<(u16, u16)>);
+    impl Model for Size {
+        fn init() -> (Self, Option<Cmd>) {
+            // Quits late enough for an unwanted second message to show up.
+            let quit = command::tick(Duration::from_millis(200), |_| Box::new(QuitMsg));
+            (Self(Vec::new()), Some(quit))
+        }
+        fn update(&mut self, msg: Msg) -> Option<Cmd> {
+            if let Some(size) = msg.downcast_ref::<WindowSizeMsg>() {
+                self.0.push((size.width, size.height));
+            }
+            None
+        }
+        fn view(&self) -> String {
+            String::new()
+        }
+    }
+
+    #[tokio::test]
+    async fn is_sent_once() {
+        if std::env::var_os(CHILD).is_some() {
+            let program = Program::<Size>::builder().build().unwrap();
+            let done = tokio::time::timeout(LIMIT, program.run()).await;
+            assert_eq!(done.expect("hung").unwrap().0, [(53, 17)]);
+            return;
+        }
+
+        let size = libc::winsize {
+            ws_row: 17,
+            ws_col: 53,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        };
+        let (mut master, mut slave) = (0, 0);
+        // SAFETY: the out-pointers are valid, and null means "defaults". Both
+        // descriptors are fresh, so each has exactly one owner.
+        let (master, slave) = unsafe {
+            let ok = libc::openpty(
+                &mut master,
+                &mut slave,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                &size as *const _ as *mut _,
+            );
+            assert_eq!(ok, 0);
+            (OwnedFd::from_raw_fd(master), OwnedFd::from_raw_fd(slave))
+        };
+
+        let mut cmd = std::process::Command::new(std::env::current_exe().unwrap());
+        cmd.args(["--exact", "startup_size::is_sent_once"])
+            .env(CHILD, "1")
+            .stdin(slave.try_clone().unwrap())
+            .stdout(slave);
+        // SAFETY: both calls are async-signal-safe.
+        unsafe {
+            cmd.pre_exec(|| {
+                // The pty must be the controlling terminal behind /dev/tty.
+                libc::setsid();
+                libc::ioctl(0, libc::TIOCSCTTY as _, 0);
+                Ok(())
+            });
+        }
+        let mut child = cmd.spawn().unwrap();
+        drop(cmd); // Holds the slave open, which would keep the reader waiting
+
+        // Drained so the child never blocks on a full pty.
+        let reader = std::thread::spawn(move || {
+            let _ = std::io::copy(&mut std::fs::File::from(master), &mut std::io::sink());
+        });
+        assert!(child.wait().unwrap().success());
+        reader.join().unwrap();
+    }
+}
+
 // suspend() has to stop the process and deliver ResumeMsg once continued. The
 // test re-runs itself as a child, since stopping would freeze the test runner.
 #[cfg(unix)]

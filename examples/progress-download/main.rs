@@ -19,12 +19,13 @@
 //!
 //! Usage: cargo run -- --url https://example.com/file.zip
 
-use bubbletea_rs::gradient::gradient_filled_segment;
+use bubbletea_rs::progress::bar;
 use bubbletea_rs::{batch, quit, sequence, tick, Cmd, KeyMsg, Model, Msg, Program, WindowSizeMsg};
 use clap::Parser;
 use futures_util::StreamExt;
 use lipgloss_extras::lipgloss::{Color, Style};
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::fs::File;
 use tokio::io::AsyncWriteExt;
@@ -57,10 +58,6 @@ pub struct ProgressErrMsg {
 /// Message for final pause before quit
 #[derive(Debug)]
 pub struct FinalPauseMsg;
-
-/// Message for processing progress channel
-#[derive(Debug)]
-pub struct ProcessChannelMsg;
 
 /// Progress writer that handles the actual download and progress reporting
 pub struct ProgressWriter {
@@ -100,12 +97,7 @@ impl ProgressWriter {
                             .send(Box::new(ProgressMsg(progress)) as Msg);
                     }
                 }
-                Err(e) => {
-                    let _ = self.progress_sender.send(Box::new(ProgressErrMsg {
-                        error: format!("Download error: {}", e),
-                    }) as Msg);
-                    return Err(Box::new(e));
-                }
+                Err(e) => return Err(Box::new(e)),
             }
         }
 
@@ -119,9 +111,9 @@ pub struct AnimatedProgressBar {
     pub width: usize,
     pub current_percent: f64,
     pub target_percent: f64,
-    pub filled_char: char,
-    pub empty_char: char,
     pub animation_speed: f64,
+    /// Whether a `ProgressFrameMsg` is already on its way
+    pub animating: bool,
 }
 
 impl AnimatedProgressBar {
@@ -130,9 +122,8 @@ impl AnimatedProgressBar {
             width: 40,
             current_percent: 0.0,
             target_percent: 0.0,
-            filled_char: '█',
-            empty_char: '░',
             animation_speed: 0.15,
+            animating: false,
         }
     }
 
@@ -140,12 +131,21 @@ impl AnimatedProgressBar {
     pub fn set_percent(&mut self, percent: f64) -> Option<Cmd> {
         self.target_percent = percent.clamp(0.0, 1.0);
 
+        // A running animation picks up the new target by itself. Starting a
+        // second timer chain would make every later frame arrive twice.
+        if self.animating {
+            return None;
+        }
+
         // If we need to animate, start frame messages
-        if (self.current_percent - self.target_percent).abs() > 0.001 {
+        self.animating = (self.current_percent - self.target_percent).abs() > 0.001;
+        if self.animating {
             Some(tick(Duration::from_millis(16), |_| {
                 Box::new(ProgressFrameMsg) as Msg
             })) // ~60fps
         } else {
+            // Too close to see. Land exactly, so 100% is really reached.
+            self.current_percent = self.target_percent;
             None
         }
     }
@@ -158,6 +158,7 @@ impl AnimatedProgressBar {
 
             if step.abs() < 0.001 {
                 self.current_percent = self.target_percent;
+                self.animating = false;
                 None // Animation complete
             } else {
                 self.current_percent += step;
@@ -167,6 +168,8 @@ impl AnimatedProgressBar {
                 }))
             }
         } else {
+            self.current_percent = self.target_percent;
+            self.animating = false;
             None // No animation needed
         }
     }
@@ -179,49 +182,73 @@ impl AnimatedProgressBar {
     /// Render animated progress bar with gradient
     pub fn view(&self) -> String {
         let percent = self.current_percent.clamp(0.0, 1.0);
-        let filled_width = (self.width as f64 * percent).round() as usize;
-        let empty_width = self.width.saturating_sub(filled_width);
-
-        // Use gradient for filled portion
-        let filled_str = gradient_filled_segment(filled_width, self.filled_char);
-        let empty_str = self.empty_char.to_string().repeat(empty_width);
-        let bar = format!("{}{}", filled_str, empty_str);
-
-        format!("{} {:5.1}%", bar, percent * 100.0)
+        format!("{} {:5.1}%", bar(self.width, percent), percent * 100.0)
     }
 }
 
-/// Static channel for communicating with the model
-static PROGRESS_CHANNEL: std::sync::OnceLock<mpsc::UnboundedSender<Msg>> =
-    std::sync::OnceLock::new();
+/// Receiving end of the download channel. `main` stores it here because
+/// `Model::init` takes no arguments and only runs inside `Program::run`.
+pub static PROGRESS_CHANNEL: Mutex<Option<mpsc::UnboundedReceiver<Msg>>> = Mutex::new(None);
+
+/// Shared so the command that waits on it can outlive the borrow of the model
+type ProgressReceiver = Arc<tokio::sync::Mutex<mpsc::UnboundedReceiver<Msg>>>;
+
+/// Wrapper marking a message that came from the download task
+#[derive(Debug)]
+pub struct DownloadMsg(pub Msg);
+
+/// Wait for news from the download, skipping to the newest message.
+///
+/// Chunks can arrive far faster than the screen refreshes. Showing each one
+/// would leave the bar behind the real download.
+pub fn wait_for_download(receiver: ProgressReceiver) -> Cmd {
+    Box::pin(async move {
+        let mut receiver = receiver.lock().await;
+        let mut latest = receiver.recv().await?;
+        while let Ok(newer) = receiver.try_recv() {
+            latest = newer;
+        }
+        Some(Box::new(DownloadMsg(latest)) as Msg)
+    })
+}
 
 /// The application state
 #[derive(Debug)]
 pub struct ProgressDownloadModel {
     pub progress: AnimatedProgressBar,
     pub error: Option<String>,
-    pub progress_receiver: mpsc::UnboundedReceiver<Msg>,
+    pub progress_receiver: ProgressReceiver,
 }
 
 impl ProgressDownloadModel {
-    pub fn new() -> Self {
-        let (sender, receiver) = mpsc::unbounded_channel();
-        let _ = PROGRESS_CHANNEL.set(sender);
-
+    pub fn new(receiver: mpsc::UnboundedReceiver<Msg>) -> Self {
         Self {
             progress: AnimatedProgressBar::new(),
             error: None,
-            progress_receiver: receiver,
+            progress_receiver: Arc::new(tokio::sync::Mutex::new(receiver)),
         }
     }
 
     pub fn update_window_size(&mut self, width: u16, _height: u16) {
-        // Match Go behavior: width - padding*2 - 4, max 80
+        // The bar shares its line with the padding and a label like " 100.0%"
         const PADDING: u16 = 2;
+        const LABEL: u16 = 7;
         const MAX_WIDTH: usize = 80;
 
-        let available_width = width.saturating_sub(PADDING * 2).saturating_sub(4) as usize;
+        let available_width = width.saturating_sub(PADDING + LABEL) as usize;
         self.progress.width = available_width.min(MAX_WIDTH);
+    }
+
+    /// Pass on the animation's next frame, or exit once the bar shows 100%.
+    ///
+    /// Waiting for the bar itself matters on a busy machine, where a pause
+    /// started when the download ends can run out before the animation does.
+    fn or_finish(&self, frame: Option<Cmd>) -> Option<Cmd> {
+        if !self.progress.animating && self.progress.percent() >= 1.0 {
+            // Use sequence to ensure final pause happens before quit (matching Go)
+            return Some(sequence(vec![Self::final_pause(), quit()]));
+        }
+        frame
     }
 
     /// Create final pause command before quitting (matching Go's 750ms)
@@ -234,68 +261,38 @@ impl ProgressDownloadModel {
 
 impl Model for ProgressDownloadModel {
     fn init() -> (Self, Option<Cmd>) {
-        let model = Self::new();
-        // Start checking for progress messages
-        let channel_cmd = tick(Duration::from_millis(10), |_| {
-            Box::new(ProcessChannelMsg) as Msg
-        });
-        (model, Some(channel_cmd))
+        let receiver = PROGRESS_CHANNEL
+            .lock()
+            .unwrap()
+            .take()
+            .expect("main stores the receiver before running the program");
+        let model = Self::new(receiver);
+        let cmd = wait_for_download(model.progress_receiver.clone());
+        (model, Some(cmd))
     }
 
     fn update(&mut self, msg: Msg) -> Option<Cmd> {
-        // Handle channel message processing
-        if msg.downcast_ref::<ProcessChannelMsg>().is_some() {
-            // Try to receive a message from the channel
-            match self.progress_receiver.try_recv() {
-                Ok(progress_msg) => {
-                    // Process the received message and continue polling
-                    let next_poll = tick(Duration::from_millis(10), |_| {
-                        Box::new(ProcessChannelMsg) as Msg
-                    });
-
-                    // Forward the progress message to ourselves and continue polling
-                    return Some(batch(vec![
-                        Box::pin(async move { Some(progress_msg) }),
-                        next_poll,
-                    ]));
-                }
-                Err(mpsc::error::TryRecvError::Empty) => {
-                    // No message available, continue polling
-                    return Some(tick(Duration::from_millis(10), |_| {
-                        Box::new(ProcessChannelMsg) as Msg
-                    }));
-                }
-                Err(mpsc::error::TryRecvError::Disconnected) => {
-                    // Channel closed, stop polling
-                    return None;
-                }
+        // Handle news from the download, then wait for more
+        let msg = match msg.downcast::<DownloadMsg>() {
+            Ok(news) => {
+                let wait = wait_for_download(self.progress_receiver.clone());
+                return Some(match self.update(news.0) {
+                    Some(cmd) => batch(vec![cmd, wait]),
+                    None => wait,
+                });
             }
-        }
+            Err(msg) => msg,
+        };
         // Handle progress updates
         if let Some(progress_msg) = msg.downcast_ref::<ProgressMsg>() {
-            let mut cmds = Vec::new();
-
-            // If download is complete, add final pause and quit using sequence
-            if progress_msg.0 >= 1.0 {
-                // Use sequence to ensure final pause happens before quit (matching Go)
-                return Some(sequence(vec![Self::final_pause(), quit()]));
-            }
-
-            // Update progress bar with animation
-            if let Some(progress_cmd) = self.progress.set_percent(progress_msg.0) {
-                cmds.push(progress_cmd);
-            }
-
-            return if cmds.is_empty() {
-                None
-            } else {
-                Some(batch(cmds))
-            };
+            let cmd = self.progress.set_percent(progress_msg.0);
+            return self.or_finish(cmd);
         }
 
         // Handle animation frame messages
         if msg.downcast_ref::<ProgressFrameMsg>().is_some() {
-            return self.progress.update_animation();
+            let cmd = self.progress.update_animation();
+            return self.or_finish(cmd);
         }
 
         // Handle download errors
@@ -399,22 +396,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     };
 
-    // Start the program first to initialize the channel
     let program = Program::<ProgressDownloadModel>::builder().build()?;
 
-    // Get the progress sender from the static channel
-    let progress_sender = PROGRESS_CHANNEL
-        .get()
-        .expect("Progress channel should be initialized")
-        .clone();
+    let (progress_sender, progress_receiver) = mpsc::unbounded_channel();
+    *PROGRESS_CHANNEL.lock().unwrap() = Some(progress_receiver);
 
     // Create progress writer and start download in background
-    let mut progress_writer = ProgressWriter::new(content_length, file, progress_sender);
+    let mut progress_writer = ProgressWriter::new(content_length, file, progress_sender.clone());
 
     // Spawn the download task
     tokio::spawn(async move {
+        // Reported through the model: printing here would corrupt the screen,
+        // and the program would wait forever for a download that has ended.
         if let Err(e) = progress_writer.start(response).await {
-            eprintln!("Download failed: {}", e);
+            let _ = progress_sender.send(Box::new(ProgressErrMsg {
+                error: format!("Download error: {}", e),
+            }) as Msg);
         }
     });
 

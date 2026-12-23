@@ -142,11 +142,11 @@ fn test_update_window_size() {
 
     // Test smaller window
     model.update_window_size(50, 20);
-    assert_eq!(model.progress.width, 42); // 50 - 8 (padding)
+    assert_eq!(model.progress.width, 41); // 50 - 9 (padding and label)
 
     // Test very small window
     model.update_window_size(10, 5);
-    assert_eq!(model.progress.width, 2); // 10 - 8 (padding)
+    assert_eq!(model.progress.width, 1); // 10 - 9 (padding and label)
 }
 
 #[test]

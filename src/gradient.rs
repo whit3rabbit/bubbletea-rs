@@ -35,6 +35,8 @@
 
 // Note: Crossterm style imports removed for manual ANSI sequence generation for better performance
 
+use std::sync::OnceLock;
+
 /// Fast u8 to string conversion without allocations.
 ///
 /// This function manually converts a u8 value (0-255) to its decimal string representation
@@ -231,42 +233,17 @@ pub fn lerp_rgb(start: (u8, u8, u8), end: (u8, u8, u8), t: f64) -> (u8, u8, u8) 
 /// - `{char}` is the specified character
 /// - `\x1b[0m` resets all formatting
 ///
+/// If the `NO_COLOR` environment variable is set and not empty, only the characters
+/// are written.
+///
 /// # See Also
 ///
 /// - [`gradient_filled_segment_with_buffer`] - Buffer-reusing variant for better performance
 /// - [`charm_default_gradient`] - The gradient colors used by this function
 /// - [`lerp_rgb`] - The color interpolation function used internally
 pub fn gradient_filled_segment(filled_width: usize, ch: char) -> String {
-    let (start, end) = charm_default_gradient();
-    if filled_width == 0 {
-        return String::new();
-    }
-
-    // Pre-allocate with better capacity estimation
-    // ANSI color codes are typically ~19 bytes: \x1b[38;2;r;g;bmCHAR\x1b[0m
-    let estimated_capacity = filled_width * 25; // 25 bytes per colored char (with some padding)
-    let mut s = String::with_capacity(estimated_capacity);
-
-    for i in 0..filled_width {
-        let t = if filled_width <= 1 {
-            0.0
-        } else {
-            i as f64 / (filled_width - 1) as f64
-        };
-        let (r, g, b) = lerp_rgb(start, end, t);
-
-        // Manually construct ANSI escape sequence to avoid style() allocations
-        // Format: \x1b[38;2;r;g;bm{char}\x1b[0m
-        s.push_str("\x1b[38;2;");
-        write_u8_to_string(&mut s, r);
-        s.push(';');
-        write_u8_to_string(&mut s, g);
-        s.push(';');
-        write_u8_to_string(&mut s, b);
-        s.push('m');
-        s.push(ch);
-        s.push_str("\x1b[0m"); // Reset color
-    }
+    let mut s = String::new();
+    gradient_filled_segment_with_buffer(filled_width, ch, &mut s);
     s
 }
 
@@ -357,15 +334,28 @@ pub fn gradient_filled_segment_with_buffer(
     buffer: &mut String,
 ) -> &str {
     buffer.clear();
+    write_gradient(buffer, filled_width, ch, !no_color());
+    buffer
+}
 
-    let (start, end) = charm_default_gradient();
-    if filled_width == 0 {
-        return buffer;
+/// Whether the user opted out of color (<https://no-color.org>).
+///
+/// Crossterm and lipgloss already honor this. The sequences here are written by
+/// hand, so they have to check it too. Read once, because this runs every frame.
+fn no_color() -> bool {
+    static NO_COLOR: OnceLock<bool> = OnceLock::new();
+    *NO_COLOR.get_or_init(|| std::env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty()))
+}
+
+fn write_gradient(buffer: &mut String, filled_width: usize, ch: char, color: bool) {
+    if !color {
+        buffer.extend(std::iter::repeat_n(ch, filled_width));
+        return;
     }
 
-    // Reserve capacity for the gradient
-    let estimated_capacity = filled_width * 25;
-    buffer.reserve(estimated_capacity);
+    let (start, end) = charm_default_gradient();
+    // ANSI color codes are typically ~19 bytes: \x1b[38;2;r;g;bmCHAR\x1b[0m
+    buffer.reserve(filled_width * 25);
 
     for i in 0..filled_width {
         let t = if filled_width <= 1 {
@@ -375,7 +365,8 @@ pub fn gradient_filled_segment_with_buffer(
         };
         let (r, g, b) = lerp_rgb(start, end, t);
 
-        // Manually construct ANSI escape sequence
+        // Manually construct ANSI escape sequence to avoid style() allocations
+        // Format: \x1b[38;2;r;g;bm{char}\x1b[0m
         buffer.push_str("\x1b[38;2;");
         write_u8_to_string(buffer, r);
         buffer.push(';');
@@ -384,7 +375,28 @@ pub fn gradient_filled_segment_with_buffer(
         write_u8_to_string(buffer, b);
         buffer.push('m');
         buffer.push(ch);
-        buffer.push_str("\x1b[0m");
+        buffer.push_str("\x1b[0m"); // Reset color
     }
-    buffer
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn colored_output_is_unchanged() {
+        let mut s = String::new();
+        write_gradient(&mut s, 2, '█', true);
+        assert_eq!(
+            s,
+            "\x1b[38;2;255;124;203m█\x1b[0m\x1b[38;2;253;255;140m█\x1b[0m"
+        );
+    }
+
+    #[test]
+    fn no_color_keeps_the_width_and_drops_the_escapes() {
+        let mut s = String::new();
+        write_gradient(&mut s, 3, '█', false);
+        assert_eq!(s, "███");
+    }
 }

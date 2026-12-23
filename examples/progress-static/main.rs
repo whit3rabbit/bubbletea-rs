@@ -15,7 +15,7 @@
 //! maintaining the same behavior: increment by 25% every second, quit on
 //! any key press, and automatically quit when reaching 100%.
 
-use bubbletea_rs::gradient::gradient_filled_segment;
+use bubbletea_rs::progress::bar;
 use bubbletea_rs::{quit, tick, Cmd, KeyMsg, Model, Msg, Program, WindowSizeMsg};
 use lipgloss_extras::lipgloss::{Color, Style};
 use std::time::Duration;
@@ -33,32 +33,17 @@ pub struct ProgressTickMsg;
 #[derive(Debug)]
 pub struct ProgressBar {
     pub width: usize,
-    pub filled_char: char,
-    pub empty_char: char,
 }
 
 impl ProgressBar {
     pub fn new() -> Self {
-        Self {
-            width: 40,
-            filled_char: '█',
-            empty_char: '░',
-        }
+        Self { width: 40 }
     }
 
     /// Render progress bar with percentage (matching Go's ViewAs method)
     pub fn view_as(&self, percent: f64) -> String {
         let percent = percent.clamp(0.0, 1.0);
-        let filled_width = (self.width as f64 * percent).round() as usize;
-        let empty_width = self.width.saturating_sub(filled_width);
-
-        // Build filled portion with a horizontal color gradient (Charm default)
-        let filled_str = gradient_filled_segment(filled_width, self.filled_char);
-
-        let empty_str = self.empty_char.to_string().repeat(empty_width);
-        let bar = format!("{}{}", filled_str, empty_str);
-
-        format!("{} {:>3.0}%", bar, percent * 100.0)
+        format!("{} {:>3.0}%", bar(self.width, percent), percent * 100.0)
     }
 }
 

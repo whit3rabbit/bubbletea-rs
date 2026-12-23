@@ -57,6 +57,7 @@ Bubble Tea (Go) popularized a functional, message-passing architecture for build
 - **Async-First Design**: Built on Tokio with async commands and non-blocking operations  
 - **Rich Styling**: Full color support, gradients, borders, and layouts via lipgloss-extras
 - **Pre-built Components**: 13+ widgets including spinners, inputs, tables, progress bars
+- **Progress Without Extra Crates**: `bubbletea_rs::progress` has a gradient bar, speed and time-left estimates, and byte/duration formatting
 - **Command System**: Timers, HTTP requests, batch operations, and custom async commands
 - **Terminal Controls**: Mouse support, alternate screen, window sizing, focus management
 - **Type Safety**: Leverages Rust's type system for reliable, memory-safe TUIs

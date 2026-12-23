@@ -85,6 +85,8 @@ pub mod memory;
 pub mod model;
 /// Program runtime and builder for TUI applications.
 pub mod program;
+/// Std-only helpers for progress bars: rendering, speed, time left, formatting.
+pub mod progress;
 /// Terminal interface abstraction and implementations.
 pub mod terminal;
 

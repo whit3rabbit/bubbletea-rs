@@ -595,6 +595,11 @@ impl<M: Model> Program<M> {
         // Messages produced by the loop itself. They bypass the channel, which
         // may be full, and run before anything queued there.
         let mut pending: VecDeque<Msg> = VecDeque::new();
+        // Like Go, tell the model the size before the first frame. A custom
+        // writer has no size we could know.
+        if self.config.output_writer.is_none() {
+            pending.push_back(Box::new(RequestWindowSizeMsg));
+        }
 
         let mut result = loop {
             if let Some(c) = cmd.take() {
@@ -718,6 +723,8 @@ impl<M: Model> Program<M> {
                     .terminal
                     .as_ref()
                     .and_then(|terminal| terminal.size().ok())
+                    // Some pseudo-terminals never set a size and report zero.
+                    .filter(|&(width, height)| width > 0 && height > 0)
                 {
                     pending.push_front(Box::new(WindowSizeMsg { width, height }));
                 }

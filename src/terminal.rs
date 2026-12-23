@@ -23,13 +23,13 @@
 
 use crate::Error;
 use crossterm::{
-    cursor::{Hide, Show},
+    cursor::{Hide, MoveTo, Show},
     event::{
         DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste,
         EnableFocusChange, EnableMouseCapture,
     },
     execute, queue,
-    terminal::{self, EnterAlternateScreen, LeaveAlternateScreen},
+    terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen},
 };
 use std::io::{self, Write};
 use std::sync::Arc;
@@ -381,6 +381,9 @@ pub struct Terminal {
     /// Whether bracketed paste mode is currently active
     bracketed_paste: bool,
     cursor_visible: bool,
+    /// Whether the next frame must clear the whole screen first, because it
+    /// holds something other than our last frame
+    full_clear: bool,
     output_writer: Option<Arc<Mutex<dyn AsyncWrite + Send + Unpin>>>,
     /// Reusable buffer for string operations to minimize allocations
     render_buffer: Vec<u8>,
@@ -401,6 +404,7 @@ impl Terminal {
             focus_reporting: false,
             bracketed_paste: false,
             cursor_visible: true,
+            full_clear: true,
             output_writer,
             render_buffer: Vec::with_capacity(8192), // Pre-allocate 8KB buffer
         })
@@ -420,6 +424,7 @@ impl TerminalInterface for Terminal {
             focus_reporting: false,
             bracketed_paste: false,
             cursor_visible: true,
+            full_clear: true,
             output_writer,
             render_buffer: Vec::with_capacity(8192),
         })
@@ -429,6 +434,7 @@ impl TerminalInterface for Terminal {
         if !self.raw_mode {
             terminal::enable_raw_mode()?;
             self.raw_mode = true;
+            self.full_clear = true;
         }
         Ok(())
     }
@@ -448,6 +454,7 @@ impl TerminalInterface for Terminal {
             execute!(io::stdout(), terminal::Clear(terminal::ClearType::All))?;
             io::stdout().flush()?;
             self.alt_screen = true;
+            self.full_clear = true;
         }
         Ok(())
     }
@@ -457,6 +464,7 @@ impl TerminalInterface for Terminal {
             execute!(io::stdout(), LeaveAlternateScreen)?;
             io::stdout().flush()?;
             self.alt_screen = false;
+            self.full_clear = true;
         }
         Ok(())
     }
@@ -534,6 +542,7 @@ impl TerminalInterface for Terminal {
     }
 
     async fn clear(&mut self) -> Result<(), Error> {
+        self.full_clear = true;
         execute!(io::stdout(), terminal::Clear(terminal::ClearType::All))?;
         Ok(())
     }
@@ -547,16 +556,36 @@ impl TerminalInterface for Terminal {
         // Build the whole frame first and write it once. Flushing the clear
         // separately shows a blank screen between frames, which flickers.
         self.render_buffer.clear();
+        let full_clear = std::mem::replace(&mut self.full_clear, false);
+        let mut content = content;
         if self.output_writer.is_some() {
-            self.render_buffer.extend_from_slice(b"\x1b[H\x1b[2J");
+            self.render_buffer.extend_from_slice(if full_clear {
+                b"\x1b[H\x1b[2J".as_slice()
+            } else {
+                b"\x1b[2;1H\x1b[J\x1b[1;1H\x1b[2K"
+            });
         } else {
             // `queue!` rather than raw escapes: on consoles without ANSI
             // support crossterm calls the Windows API here instead.
-            queue!(
-                self.render_buffer,
-                crossterm::cursor::MoveTo(0, 0),
-                terminal::Clear(terminal::ClearType::All)
-            )?;
+            if full_clear {
+                queue!(self.render_buffer, MoveTo(0, 0), Clear(ClearType::All))?;
+            } else {
+                // Many terminals save the screen to the scrollback when all of
+                // it is cleared, so doing that every frame floods the history.
+                // Clearing down from the top left counts as all of it too,
+                // hence the first row on its own.
+                queue!(
+                    self.render_buffer,
+                    MoveTo(0, 1),
+                    Clear(ClearType::FromCursorDown),
+                    MoveTo(0, 0),
+                    Clear(ClearType::CurrentLine)
+                )?;
+            }
+            // Only for stdout: the size says nothing about a custom writer.
+            if let Ok((_, height)) = terminal::size() {
+                content = last_lines(content, height.into());
+            }
         }
 
         // Raw mode does not translate newlines.
@@ -585,6 +614,20 @@ impl TerminalInterface for Terminal {
     fn size(&self) -> Result<(u16, u16), Error> {
         let (width, height) = terminal::size()?;
         Ok((width, height))
+    }
+}
+
+/// The last `height` lines of `content`, or all of it if `height` is 0.
+///
+/// Extra lines would scroll the screen on every frame. Dropping them from the
+/// top keeps what is visible the same, and is what Go does.
+fn last_lines(content: &str, height: usize) -> &str {
+    if height == 0 {
+        return content;
+    }
+    match content.rmatch_indices('\n').nth(height - 1) {
+        Some((newline, _)) => &content[newline + 1..],
+        None => content,
     }
 }
 
@@ -717,5 +760,21 @@ impl TerminalInterface for DummyTerminal {
     }
     fn size(&self) -> Result<(u16, u16), Error> {
         Ok((0, 0))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::last_lines;
+
+    #[test]
+    fn last_lines_drops_from_the_top() {
+        assert_eq!(last_lines("a\nb\nc", 2), "b\nc");
+        assert_eq!(last_lines("a\nb\nc", 3), "a\nb\nc");
+        assert_eq!(last_lines("a\nb\nc", 9), "a\nb\nc");
+        // The cursor ends on the empty last line, so it takes up a row too.
+        assert_eq!(last_lines("a\nb\n", 2), "b\n");
+        assert_eq!(last_lines("", 1), "");
+        assert_eq!(last_lines("a\nb", 0), "a\nb");
     }
 }

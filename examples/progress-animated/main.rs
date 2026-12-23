@@ -201,11 +201,12 @@ impl ProgressAnimatedModel {
     }
 
     pub fn update_window_size(&mut self, width: u16, _height: u16) {
-        // Match Go behavior: width - padding*2 - 4, max 80
+        // The bar shares its line with the padding and a label like " 100.0%"
         const PADDING: u16 = 2;
+        const LABEL: u16 = 7;
         const MAX_WIDTH: usize = 80;
 
-        let available_width = width.saturating_sub(PADDING * 2).saturating_sub(4) as usize;
+        let available_width = width.saturating_sub(PADDING + LABEL) as usize;
         self.progress.width = available_width.min(MAX_WIDTH);
     }
 }

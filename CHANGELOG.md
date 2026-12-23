@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- `progress` module, standard library only: `bar()`, `Rate` (smoothed speed and time left), `format_bytes()` and `format_duration()`
+
+### Changed
+- Models receive a `WindowSizeMsg` before the first frame, as in Go. Not sent with a custom output writer
+- Frames are redrawn in place. Only the first one, and those after a clear, an alt screen switch or a resume, clear the whole screen
+- Views taller than the terminal lose their top lines instead of scrolling, as in Go
+- `gradient_filled_segment()` writes no color codes when `NO_COLOR` is set
+
+### Fixed
+- Every frame being added to the scrollback in terminals that save the screen when it is cleared
+- `progress-animated` and `progress-download` examples: percentage wrapping onto a second line
+- `progress-download` example: panic on startup, bar lagging behind fast downloads and stopping short of 100%, and downloads that failed midway leaving the program waiting
+- `progress-download` and `package-manager` examples: overlapping animation timers
+
 ## [0.0.9] - 2025-01-22
 
 ### Fixed
