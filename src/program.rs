@@ -21,9 +21,10 @@ use tokio::time::Instant;
 pub enum MouseMotion {
     /// No mouse motion events are reported.
     None,
-    /// Mouse motion events are reported when the mouse moves over a different cell.
+    /// Mouse motion events are reported from cell to cell while a button is held.
+    /// On Windows this is the same as `All`.
     Cell,
-    /// Mouse motion events are reported for every pixel movement.
+    /// All mouse motion events are reported, including hovering.
     All,
 }
 
@@ -99,6 +100,99 @@ async fn shutdown_signal(enabled: bool) -> Msg {
         }
     }
     std::future::pending().await
+}
+
+/// How an attempt to draw a frame ended.
+enum Draw {
+    Done,
+    /// The writer is stuck, and the external token was cancelled.
+    Cancelled,
+    /// The writer is stuck, and this signal arrived.
+    Signal(Msg),
+}
+
+/// Waits for `frame` to be written, but not once the program is asked to stop. A
+/// writer that is stuck, such as a dead connection, would block that forever.
+async fn draw_unless_stopped(
+    frame: impl std::future::Future<Output = Result<(), Error>>,
+    external_cancel: &Option<CancellationToken>,
+    signal: std::pin::Pin<&mut impl std::future::Future<Output = Msg>>,
+) -> Result<Draw, Error> {
+    // Enough for a writer that is merely slow to finish the frame.
+    const GRACE: Duration = Duration::from_millis(500);
+    tokio::select! {
+        biased;
+        drawn = frame => drawn.map(|()| Draw::Done),
+        _ = async {
+            cancelled(external_cancel).await;
+            tokio::time::sleep(GRACE).await;
+        } => Ok(Draw::Cancelled),
+        msg = signal => Ok(Draw::Signal(msg)),
+    }
+}
+
+/// Resolves when the token is cancelled. Never without a token.
+async fn cancelled(token: &Option<CancellationToken>) {
+    match token {
+        Some(token) => token.cancelled().await,
+        None => std::future::pending().await,
+    }
+}
+
+/// Queues `msg` for the event loop. Runs the commands of a batch or a sequence
+/// first, and returns once they are done and their messages are queued.
+fn deliver(
+    msg: Msg,
+    event_tx: crate::event::EventSender,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>> {
+    use crate::event::{BatchCmdMsg, BatchMsgInternal, SequenceMsg};
+
+    Box::pin(async move {
+        let msg = match msg.downcast::<SequenceMsg>() {
+            Ok(sequence) => {
+                for cmd in sequence.0 {
+                    if let Some(msg) = cmd.await {
+                        deliver(msg, event_tx.clone()).await;
+                    }
+                }
+                return;
+            }
+            Err(msg) => msg,
+        };
+        let msg = match msg.downcast::<BatchMsgInternal>() {
+            Ok(batch) => {
+                for msg in batch.messages {
+                    deliver(msg, event_tx.clone()).await;
+                }
+                return;
+            }
+            Err(msg) => msg,
+        };
+        let msg = match msg.downcast::<BatchCmdMsg>() {
+            Ok(batch) => {
+                // Dropped, and so aborted, together with the sequence.
+                let mut tasks = JoinSet::new();
+                for cmd in batch.0 {
+                    let event_tx = event_tx.clone();
+                    tasks.spawn(async move {
+                        if let Some(msg) = cmd.await {
+                            deliver(msg, event_tx).await;
+                        }
+                    });
+                }
+                while let Some(joined) = tasks.join_next().await {
+                    match joined {
+                        // Reported like a panic in any other command.
+                        Err(err) if err.is_panic() => std::panic::resume_unwind(err.into_panic()),
+                        _ => {}
+                    }
+                }
+                return;
+            }
+            Err(msg) => msg,
+        };
+        let _ = event_tx.send_wait(msg).await;
+    })
 }
 
 /// Alias for a model-aware message filter function used throughout Program.
@@ -591,6 +685,8 @@ impl<M: Model> Program<M> {
         // Starts dirty so the first view shows without waiting for a message.
         let mut dirty = true;
         let mut last_view: Option<String> = None;
+        // Whether the last frame was given up because the writer is stuck.
+        let mut stuck = false;
 
         // Messages produced by the loop itself. They bypass the channel, which
         // may be full, and run before anything queued there.
@@ -612,23 +708,31 @@ impl<M: Model> Program<M> {
             }
 
             if dirty && pending.is_empty() && Instant::now() >= next_frame {
-                if let Err(err) = self.render(&model, &mut last_view).await {
-                    break Err(err);
+                let drawing = self.render(&model, &mut last_view);
+                match draw_unless_stopped(drawing, &external_cancel, signal.as_mut()).await {
+                    Ok(Draw::Done) => {
+                        dirty = false;
+                        stuck = false;
+                        next_frame = Instant::now() + frame;
+                    }
+                    Ok(Draw::Cancelled) => {
+                        stuck = true;
+                        break Ok(());
+                    }
+                    Ok(Draw::Signal(msg)) => {
+                        stuck = true;
+                        signal.set(shutdown_signal(signal_handler));
+                        pending.push_back(msg);
+                    }
+                    Err(err) => break Err(err),
                 }
-                dirty = false;
-                next_frame = Instant::now() + frame;
             }
 
             let mut msg = if let Some(msg) = pending.pop_front() {
                 msg
             } else {
                 tokio::select! {
-                    _ = async {
-                        match &external_cancel {
-                            Some(token) => token.cancelled().await,
-                            None => std::future::pending().await,
-                        }
-                    } => break Ok(()), // External cancellation
+                    _ = cancelled(&external_cancel) => break Ok(()),
                     msg = &mut signal => {
                         signal.set(shutdown_signal(signal_handler));
                         msg
@@ -681,6 +785,10 @@ impl<M: Model> Program<M> {
                 }
                 Err(msg) => msg,
             };
+            if msg.is::<crate::event::SequenceMsg>() {
+                self.spawn_task(deliver(msg, self.event_tx.clone()));
+                continue;
+            }
             msg = match msg.downcast::<crate::event::BatchMsgInternal>() {
                 Ok(batch) => {
                     // Requeue in order rather than calling update() directly, so
@@ -734,8 +842,21 @@ impl<M: Model> Program<M> {
             if msg.is::<crate::SuspendMsg>() {
                 // Show the frame the model prepared for being suspended.
                 if dirty {
-                    if let Err(err) = self.render(&model, &mut last_view).await {
-                        break Err(err);
+                    let drawing = self.render(&model, &mut last_view);
+                    match draw_unless_stopped(drawing, &external_cancel, signal.as_mut()).await {
+                        Ok(Draw::Done) => {}
+                        Ok(Draw::Cancelled) => {
+                            stuck = true;
+                            break Ok(());
+                        }
+                        Ok(Draw::Signal(signal_msg)) => {
+                            // Being stopped matters more than being suspended.
+                            stuck = true;
+                            signal.set(shutdown_signal(signal_handler));
+                            pending.push_back(signal_msg);
+                            continue;
+                        }
+                        Err(err) => break Err(err),
                     }
                 }
                 if let Err(err) = self.suspend().await {
@@ -777,8 +898,11 @@ impl<M: Model> Program<M> {
         };
 
         // A frame may still be waiting for its slot; show the final state.
-        if result.is_ok() && dirty {
-            result = self.render(&model, &mut last_view).await;
+        if result.is_ok() && dirty && !stuck {
+            let drawing = self.render(&model, &mut last_view);
+            result = draw_unless_stopped(drawing, &external_cancel, signal.as_mut())
+                .await
+                .map(|_| ());
         }
 
         // Restore terminal state on exit
@@ -815,6 +939,15 @@ impl<M: Model> Program<M> {
     /// Runs a command on its own task and queues the message it produces.
     fn spawn_cmd(&mut self, cmd: crate::Cmd) {
         let event_tx = self.event_tx.clone();
+        self.spawn_task(async move {
+            if let Some(msg) = cmd.await {
+                let _ = event_tx.send_wait(msg).await;
+            }
+        });
+    }
+
+    /// Runs `task` until it is done or the program ends.
+    fn spawn_task(&mut self, task: impl std::future::Future<Output = ()> + Send + 'static) {
         let shutdown_token = self.shutdown_token.clone();
         if let Some(ref monitor) = self.memory_monitor {
             monitor.task_spawned();
@@ -822,13 +955,9 @@ impl<M: Model> Program<M> {
         self.task_set.spawn(async move {
             tokio::select! {
                 _ = shutdown_token.cancelled() => {}
-                // The send is raced too: with a full queue it would otherwise
+                // This includes sending the messages: with a full queue that would
                 // block shutdown, because nothing drains the queue by then.
-                _ = async {
-                    if let Some(msg) = cmd.await {
-                        let _ = event_tx.send_wait(msg).await;
-                    }
-                } => {}
+                _ = task => {}
             }
             Ok(())
         });

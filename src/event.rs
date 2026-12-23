@@ -424,6 +424,10 @@ pub struct BatchMsgInternal {
     pub messages: Vec<Msg>,
 }
 
+/// The rest of a sequence: commands to run one after another, each only once the
+/// one before is done and its messages are queued.
+pub(crate) struct SequenceMsg(pub Vec<crate::Cmd>);
+
 /// A message containing commands to be executed concurrently.
 /// This enables non-blocking batch operations that spawn commands immediately.
 pub struct BatchCmdMsg(pub Vec<crate::Cmd>);

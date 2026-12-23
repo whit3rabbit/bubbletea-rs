@@ -332,45 +332,21 @@ async fn later_frames_are_drawn_in_place() {
     assert_eq!(writes[2], b"\x1b[2;1H\x1b[J\x1b[1;1H\x1b[2Kd");
 }
 
-// Go sends the size at startup. Without it, layouts keep their built-in default
-// until the user happens to resize. Needs a terminal, so the test re-runs itself
-// inside a pseudo-terminal of a known size.
+/// Reruns a test of this file as a child inside a pseudo-terminal of 53x17,
+/// for tests of what happens with a real terminal. Returns all it printed.
 #[cfg(unix)]
-mod startup_size {
-    use super::*;
-    use bubbletea_rs::WindowSizeMsg;
+mod pty {
+    use std::io::Read;
     use std::os::fd::{FromRawFd, OwnedFd};
     use std::os::unix::process::CommandExt;
 
-    const CHILD: &str = "BUBBLETEA_SIZE_CHILD";
+    const CHILD: &str = "BUBBLETEA_PTY_CHILD";
 
-    struct Size(Vec<(u16, u16)>);
-    impl Model for Size {
-        fn init() -> (Self, Option<Cmd>) {
-            // Quits late enough for an unwanted second message to show up.
-            let quit = command::tick(Duration::from_millis(200), |_| Box::new(QuitMsg));
-            (Self(Vec::new()), Some(quit))
-        }
-        fn update(&mut self, msg: Msg) -> Option<Cmd> {
-            if let Some(size) = msg.downcast_ref::<WindowSizeMsg>() {
-                self.0.push((size.width, size.height));
-            }
-            None
-        }
-        fn view(&self) -> String {
-            String::new()
-        }
+    pub fn is_child() -> bool {
+        std::env::var_os(CHILD).is_some()
     }
 
-    #[tokio::test]
-    async fn is_sent_once() {
-        if std::env::var_os(CHILD).is_some() {
-            let program = Program::<Size>::builder().build().unwrap();
-            let done = tokio::time::timeout(LIMIT, program.run()).await;
-            assert_eq!(done.expect("hung").unwrap().0, [(53, 17)]);
-            return;
-        }
-
+    pub fn rerun(test: &str) -> String {
         let size = libc::winsize {
             ws_row: 17,
             ws_col: 53,
@@ -393,7 +369,7 @@ mod startup_size {
         };
 
         let mut cmd = std::process::Command::new(std::env::current_exe().unwrap());
-        cmd.args(["--exact", "startup_size::is_sent_once"])
+        cmd.args(["--exact", test, "--nocapture"])
             .env(CHILD, "1")
             .stdin(slave.try_clone().unwrap())
             .stdout(slave);
@@ -411,10 +387,253 @@ mod startup_size {
 
         // Drained so the child never blocks on a full pty.
         let reader = std::thread::spawn(move || {
-            let _ = std::io::copy(&mut std::fs::File::from(master), &mut std::io::sink());
+            let mut output = Vec::new();
+            // Ends with an error on Linux once the child is gone.
+            let _ = std::fs::File::from(master).read_to_end(&mut output);
+            String::from_utf8_lossy(&output).into_owned()
         });
-        assert!(child.wait().unwrap().success());
-        reader.join().unwrap();
+        let status = child.wait().unwrap();
+        let output = reader.join().unwrap();
+        assert!(status.success(), "{output}");
+        output
+    }
+}
+
+// Go sends the size at startup. Without it, layouts keep their built-in default
+// until the user happens to resize.
+#[cfg(unix)]
+mod startup_size {
+    use super::*;
+    use bubbletea_rs::WindowSizeMsg;
+
+    struct Size(Vec<(u16, u16)>);
+    impl Model for Size {
+        fn init() -> (Self, Option<Cmd>) {
+            // Quits late enough for an unwanted second message to show up.
+            let quit = command::tick(Duration::from_millis(200), |_| Box::new(QuitMsg));
+            (Self(Vec::new()), Some(quit))
+        }
+        fn update(&mut self, msg: Msg) -> Option<Cmd> {
+            if let Some(size) = msg.downcast_ref::<WindowSizeMsg>() {
+                self.0.push((size.width, size.height));
+            }
+            None
+        }
+        fn view(&self) -> String {
+            String::new()
+        }
+    }
+
+    #[tokio::test]
+    async fn is_sent_once() {
+        if !pty::is_child() {
+            pty::rerun("startup_size::is_sent_once");
+            return;
+        }
+        let program = Program::<Size>::builder().build().unwrap();
+        let done = tokio::time::timeout(LIMIT, program.run()).await;
+        assert_eq!(done.expect("hung").unwrap().0, [(53, 17)]);
+    }
+}
+
+// Cell motion is movement with a button held. Reporting every movement costs an
+// update and a view for each cell the pointer passes over.
+#[cfg(unix)]
+#[tokio::test]
+async fn mouse_cell_motion_does_not_report_hovering() {
+    use bubbletea_rs::{Terminal, TerminalInterface};
+    if pty::is_child() {
+        let mut term = <Terminal as TerminalInterface>::new(None).unwrap();
+        term.enable_mouse_cell_motion().await.unwrap();
+        println!("<all>");
+        term.enable_mouse_all_motion().await.unwrap();
+        println!("<cell>");
+        term.enable_mouse_cell_motion().await.unwrap();
+        println!("<off>");
+        term.disable_mouse().await.unwrap();
+        return;
+    }
+    let output = pty::rerun("mouse_cell_motion_does_not_report_hovering");
+    let (cell, rest) = output.split_once("<all>").unwrap();
+    let (all, rest) = rest.split_once("<cell>").unwrap();
+    let (cell_again, off) = rest.split_once("<off>").unwrap();
+    assert!(cell.contains("\x1b[?1002h") && cell.contains("\x1b[?1006h"));
+    assert!(!cell.contains("\x1b[?1003h"), "reports every movement");
+    assert!(all.contains("\x1b[?1003h"));
+    // Switching back has to turn the reports off again.
+    let reset = cell_again.find("\x1b[?1003l").expect("still reports all");
+    assert!(cell_again[reset..].contains("\x1b[?1002h"));
+    assert!(off.contains("\x1b[?1002l") && off.contains("\x1b[?1003l"));
+}
+
+/// Never accepts a byte, like the connection of a client that went away.
+#[cfg(unix)]
+struct Stalled;
+#[cfg(unix)]
+impl tokio::io::AsyncWrite for Stalled {
+    fn poll_write(
+        self: std::pin::Pin<&mut Self>,
+        _: &mut std::task::Context<'_>,
+        _: &[u8],
+    ) -> std::task::Poll<std::io::Result<usize>> {
+        std::task::Poll::Pending
+    }
+    fn poll_flush(
+        self: std::pin::Pin<&mut Self>,
+        _: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::task::Poll::Pending
+    }
+    fn poll_shutdown(
+        self: std::pin::Pin<&mut Self>,
+        _: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::task::Poll::Ready(Ok(()))
+    }
+}
+
+// Otherwise a server leaks a task and a model for every stalled client.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_stalled_writer_does_not_block_cancellation_or_signals() {
+    if !pty::is_child() {
+        pty::rerun("a_stalled_writer_does_not_block_cancellation_or_signals");
+        return;
+    }
+    let build = |token: &tokio_util::sync::CancellationToken| {
+        let builder = Program::<Paste>::builder().context(token.clone());
+        builder.input(tokio::io::empty()).output(Stalled).build()
+    };
+    let wait = Duration::from_millis(100);
+
+    let token = tokio_util::sync::CancellationToken::new();
+    let run = tokio::spawn(build(&token).unwrap().run());
+    tokio::time::sleep(wait).await;
+    token.cancel();
+    let done = tokio::time::timeout(LIMIT, run).await;
+    assert!(done.expect("ignored the token").unwrap().is_ok());
+
+    for (signal, interrupted) in [(libc::SIGINT, true), (libc::SIGTERM, false)] {
+        let run = tokio::spawn(build(&Default::default()).unwrap().run());
+        tokio::time::sleep(wait).await;
+        // SAFETY: raise() has no preconditions.
+        unsafe { libc::raise(signal) };
+        let done = tokio::time::timeout(LIMIT, run).await;
+        let result = done.expect("ignored the signal").unwrap();
+        assert_eq!(matches!(result, Err(Error::Interrupted)), interrupted);
+        assert_eq!(result.is_ok(), !interrupted);
+    }
+}
+
+/// Logs when each message arrives, for tests of command order and timing.
+struct Named(&'static str);
+fn after(ms: u64, name: &'static str) -> Cmd {
+    command::tick(Duration::from_millis(ms), move |_| Box::new(Named(name)))
+}
+fn now(name: &'static str) -> Cmd {
+    Box::pin(async move { Some(Box::new(Named(name)) as Msg) })
+}
+
+struct Order(Vec<(&'static str, tokio::time::Instant)>);
+thread_local! {
+    static START: std::cell::RefCell<Option<Cmd>> = const { std::cell::RefCell::new(None) };
+}
+impl Model for Order {
+    fn init() -> (Self, Option<Cmd>) {
+        (Self(Vec::new()), START.take())
+    }
+    fn update(&mut self, msg: Msg) -> Option<Cmd> {
+        if let Some(msg) = msg.downcast_ref::<Named>() {
+            self.0.push((msg.0, tokio::time::Instant::now()));
+        }
+        None
+    }
+    fn view(&self) -> String {
+        String::new()
+    }
+}
+
+/// Runs `cmd` until it quits. Time is simulated, so the result is exact: names
+/// with the milliseconds at which they arrived.
+async fn arrivals(cmd: Cmd) -> Vec<(&'static str, u128)> {
+    START.set(Some(cmd));
+    let program = Program::<Order>::builder()
+        .without_renderer()
+        .signal_handler(false)
+        .build()
+        .unwrap();
+    let start = tokio::time::Instant::now();
+    let done = tokio::time::timeout(LIMIT, program.run()).await;
+    let order = done.expect("hung").unwrap().0;
+    let since = |at: tokio::time::Instant| (at - start).as_millis();
+    order.into_iter().map(|(n, at)| (n, since(at))).collect()
+}
+
+#[tokio::test(start_paused = true)]
+async fn sequence_delivers_each_message_when_it_is_ready() {
+    let cmd = command::sequence(vec![
+        now("status"),
+        after(300, "a"),
+        after(300, "b"),
+        now("c"),
+        command::quit(),
+    ]);
+    let expected = [("status", 0), ("a", 300), ("b", 600), ("c", 600)];
+    assert_eq!(arrivals(cmd).await, expected);
+}
+
+#[tokio::test(start_paused = true)]
+async fn sequence_keeps_the_order_of_nested_sequences() {
+    let inner = |a, b| command::sequence(vec![now(a), after(100, b)]);
+    let cmd = command::sequence(vec![
+        command::sequence(vec![inner("a", "b"), inner("c", "d")]),
+        now("e"),
+        command::quit(),
+    ]);
+    let expected = [("a", 0), ("b", 100), ("c", 100), ("d", 200), ("e", 200)];
+    assert_eq!(arrivals(cmd).await, expected);
+}
+
+// As in Go. Otherwise "do these at once, then quit" quits before they are done.
+#[tokio::test(start_paused = true)]
+async fn sequence_waits_for_a_batch() {
+    let cmd = command::sequence(vec![
+        command::batch(vec![
+            after(200, "slow"),
+            after(100, "fast"),
+            command::sequence(vec![after(100, "x"), after(200, "y")]),
+        ]),
+        now("then"),
+        command::quit(),
+    ]);
+    let mut got = arrivals(cmd).await;
+    got[..2].sort(); // Both arrive at 100ms, in either order
+    let expected = [
+        ("fast", 100),
+        ("x", 100),
+        ("slow", 200),
+        ("y", 300),
+        ("then", 300),
+    ];
+    assert_eq!(got, expected);
+}
+
+#[tokio::test]
+async fn panic_in_a_batch_inside_a_sequence_becomes_program_panic() {
+    let panics: Cmd = Box::pin(async { panic!("boom-nested") });
+    START.set(Some(command::sequence(vec![
+        command::batch(vec![panics]),
+        after(60_000, "never"),
+    ])));
+    let program = Program::<Order>::builder()
+        .without_renderer()
+        .signal_handler(false)
+        .build()
+        .unwrap();
+    let done = tokio::time::timeout(LIMIT, program.run()).await;
+    match done.expect("the panic was swallowed") {
+        Err(Error::ProgramPanic(m)) => assert!(m.contains("boom-nested"), "{m}"),
+        other => panic!("expected ProgramPanic, got {:?}", other.err()),
     }
 }
 

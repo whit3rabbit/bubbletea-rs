@@ -53,7 +53,7 @@ use crate::{Error, KeyMsg, MouseMsg, WindowSizeMsg};
 use crossterm::event::{Event, EventStream, KeyCode, KeyEventKind, KeyModifiers};
 use futures_core::Stream;
 use std::pin::Pin;
-use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
+use tokio::io::{AsyncRead, AsyncReadExt};
 
 /// Represents different input sources that the `InputHandler` can read from.
 ///
@@ -66,7 +66,7 @@ pub enum InputSource {
 
     /// Custom input reader that implements `AsyncRead + Send + Unpin`.
     /// This allows reading input from files, network streams, or other sources.
-    /// The custom reader is expected to provide line-based input.
+    /// The reader provides UTF-8 text. Keys are sent as soon as they are read.
     Custom(Pin<Box<dyn AsyncRead + Send + Unpin>>),
 }
 
@@ -292,9 +292,10 @@ impl InputHandler {
 
     /// Runs the custom input handler from an async reader.
     ///
-    /// This method reads line-based input from a custom async reader and converts
-    /// each line into individual `KeyMsg` events. Each character in a line becomes
-    /// a separate key event, and the newline is converted to an `Enter` key event.
+    /// This method reads text from a custom async reader and converts it into
+    /// individual `KeyMsg` events as it arrives. Each character becomes a separate
+    /// key event, and `\n`, `\r` and `\r\n` each become an `Enter` key event.
+    /// Escape sequences are not decoded: they arrive character by character.
     ///
     /// This is primarily intended for testing and scenarios where you need to
     /// simulate keyboard input from a file or other source.
@@ -326,40 +327,61 @@ impl InputHandler {
         event_tx: crate::event::EventSender,
         reader: Pin<Box<dyn AsyncRead + Send + Unpin>>,
     ) -> Result<(), Error> {
-        let mut buf_reader = BufReader::new(reader);
-        let mut line = String::new();
+        let mut reader = reader;
+        let mut chunk = [0; 4096];
+        let mut bytes = Vec::new();
+        let mut after_cr = false;
 
         loop {
-            line.clear();
-            match buf_reader.read_line(&mut line).await {
-                Ok(0) => break, // EOF
-                Ok(_) => {
-                    // Process each character in the line as a separate key event
-                    for ch in line.trim_end_matches(['\r', '\n']).chars() {
-                        let msg = KeyMsg {
-                            key: KeyCode::Char(ch),
-                            modifiers: KeyModifiers::NONE,
-                        };
-                        if event_tx.send_wait(Box::new(msg)).await.is_err() {
-                            return Ok(());
-                        }
-                    }
+            let count = reader.read(&mut chunk).await.map_err(Error::Io)?;
+            bytes.extend_from_slice(&chunk[..count]);
 
-                    // Send Enter key for the newline
-                    if line.ends_with('\n') {
-                        let msg = KeyMsg {
-                            key: KeyCode::Enter,
-                            modifiers: KeyModifiers::NONE,
-                        };
-                        if event_tx.send_wait(Box::new(msg)).await.is_err() {
-                            return Ok(());
-                        }
-                    }
+            for ch in take_text(&mut bytes, count == 0).chars() {
+                // `\n`, `\r` and `\r\n` each are one Enter. The `\n` of the last one
+                // may arrive much later than its `\r`, so do not wait for it.
+                let ends_crlf = ch == '\n' && after_cr;
+                after_cr = ch == '\r';
+                if ends_crlf {
+                    continue;
                 }
-                Err(e) => return Err(Error::Io(e)),
+                let key = match ch {
+                    '\r' | '\n' => KeyCode::Enter,
+                    ch => KeyCode::Char(ch),
+                };
+                let modifiers = KeyModifiers::NONE;
+                let msg = KeyMsg { key, modifiers };
+                if event_tx.send_wait(Box::new(msg)).await.is_err() {
+                    return Ok(());
+                }
+            }
+
+            if count == 0 {
+                break; // EOF
             }
         }
 
         Ok(())
     }
+}
+
+/// Removes the text at the start of `bytes`, with `U+FFFD` for invalid parts.
+/// Leaves a character that is still incomplete, unless this is the `end`.
+fn take_text(bytes: &mut Vec<u8>, end: bool) -> String {
+    let mut text = String::new();
+    let mut done = 0;
+    for part in bytes.utf8_chunks() {
+        text.push_str(part.valid());
+        done += part.valid().len();
+        let invalid = part.invalid();
+        let is_last = done + invalid.len() == bytes.len();
+        let incomplete =
+            || std::str::from_utf8(invalid).is_err_and(|err| err.error_len().is_none());
+        if invalid.is_empty() || (is_last && !end && incomplete()) {
+            break;
+        }
+        text.push(char::REPLACEMENT_CHARACTER);
+        done += invalid.len();
+    }
+    bytes.drain(..done);
+    text
 }

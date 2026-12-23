@@ -21,7 +21,7 @@
 //! - Cursor visibility control
 //! - Efficient rendering with buffering
 
-use crate::Error;
+use crate::{Error, MouseMotion};
 use crossterm::{
     cursor::{Hide, MoveTo, Show},
     event::{
@@ -162,9 +162,9 @@ pub trait TerminalInterface {
     async fn enable_mouse(&mut self) -> Result<(), Error>;
     /// Enable cell-motion mouse reporting.
     ///
-    /// Enables mouse motion reporting when the mouse moves between different
-    /// character cells. This provides more detailed movement tracking than
-    /// basic mouse capture while being less intensive than all-motion reporting.
+    /// Reports clicks, the wheel, and movement from cell to cell while a button
+    /// is held. Hovering is not reported, which makes this much less intensive
+    /// than all-motion reporting. On Windows it is the same as that.
     ///
     /// # Errors
     ///
@@ -384,7 +384,7 @@ pub trait TerminalInterface {
 pub struct Terminal {
     raw_mode: bool,
     alt_screen: bool,
-    mouse_enabled: bool,
+    mouse_motion: MouseMotion,
     focus_reporting: bool,
     /// Whether bracketed paste mode is currently active
     bracketed_paste: bool,
@@ -410,7 +410,7 @@ impl Terminal {
         Ok(Self {
             raw_mode: false,
             alt_screen: false,
-            mouse_enabled: false,
+            mouse_motion: MouseMotion::None,
             focus_reporting: false,
             bracketed_paste: false,
             cursor_visible: true,
@@ -629,7 +629,7 @@ impl TerminalInterface for Terminal {
         Ok(Self {
             raw_mode: false,
             alt_screen: false,
-            mouse_enabled: false,
+            mouse_motion: MouseMotion::None,
             focus_reporting: false,
             bracketed_paste: false,
             cursor_visible: true,
@@ -680,15 +680,29 @@ impl TerminalInterface for Terminal {
     }
 
     async fn enable_mouse(&mut self) -> Result<(), Error> {
-        if !self.mouse_enabled {
+        if !matches!(self.mouse_motion, MouseMotion::All) {
             execute!(io::stdout(), EnableMouseCapture)?;
-            self.mouse_enabled = true;
+            self.mouse_motion = MouseMotion::All;
         }
         Ok(())
     }
 
     async fn enable_mouse_cell_motion(&mut self) -> Result<(), Error> {
-        self.enable_mouse().await
+        // Crossterm reads the mouse through the Windows API there, which has no
+        // such mode.
+        #[cfg(windows)]
+        self.enable_mouse().await?;
+        // Crossterm only offers all motion (1003), so these are its sequences
+        // without that one. It goes first, since turning it off may turn off
+        // mouse reports altogether.
+        #[cfg(not(windows))]
+        if !matches!(self.mouse_motion, MouseMotion::Cell) {
+            let mut out = io::stdout().lock();
+            out.write_all(b"\x1b[?1003l\x1b[?1000h\x1b[?1002h\x1b[?1015h\x1b[?1006h")?;
+            out.flush()?;
+            self.mouse_motion = MouseMotion::Cell;
+        }
+        Ok(())
     }
 
     async fn enable_mouse_all_motion(&mut self) -> Result<(), Error> {
@@ -696,9 +710,9 @@ impl TerminalInterface for Terminal {
     }
 
     async fn disable_mouse(&mut self) -> Result<(), Error> {
-        if self.mouse_enabled {
+        if !matches!(self.mouse_motion, MouseMotion::None) {
             execute!(io::stdout(), DisableMouseCapture)?;
-            self.mouse_enabled = false;
+            self.mouse_motion = MouseMotion::None;
         }
         Ok(())
     }
@@ -818,7 +832,7 @@ impl Drop for Terminal {
         if !self.cursor_visible {
             let _ = execute!(io::stdout(), Show);
         }
-        if self.mouse_enabled {
+        if !matches!(self.mouse_motion, MouseMotion::None) {
             let _ = execute!(io::stdout(), DisableMouseCapture);
         }
         if self.focus_reporting {

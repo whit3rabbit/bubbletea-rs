@@ -298,7 +298,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // reporting while in the alternate screen buffer.
     let program = Program::<CellBufferModel>::builder()
         .alt_screen(true)
-        .mouse_motion(MouseMotion::Cell)
+        .mouse_motion(MouseMotion::All) // Follow the mouse without a button held
         .signal_handler(true)
         .build()?;
 

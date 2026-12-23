@@ -17,7 +17,7 @@ Quit with Esc, Enter, or Ctrl+C.
 ## What it demonstrates
 - A minimal cell-based drawing buffer rendered each frame
 - A critically-damped spring integrator for smooth motion
-- Mouse motion input (cell-based) to move the ellipse target
+- Mouse motion input to move the ellipse target
 - Window-size handling to (re)initialize the buffer
 
 ## Terminal notes (Alt Screen and Mouse)
@@ -30,9 +30,9 @@ This example enables the terminal’s alternate screen buffer by default. Many t
 - If you need to debug visibility, you can temporarily set `.alt_screen(false)` and add `println!` logging.
 
 ### Mouse motion modes
-The example enables cell-based mouse motion:
+The example enables all mouse motion, since `MouseMotion::Cell` only reports movement while a button is held:
 ```rust
-builder.mouse_motion(MouseMotion::Cell)
+builder.mouse_motion(MouseMotion::All)
 ```
 It listens for these events so it works across different terminals:
 - `MouseEventKind::Moved`
@@ -41,7 +41,7 @@ It listens for these events so it works across different terminals:
 
 ### Terminal-specific tips
 - macOS Terminal / iTerm2
-  - Usually work out-of-the-box with alt screen + cell mouse motion.
+  - Usually work out-of-the-box with alt screen + mouse motion.
 - Ghostty
   - Works best with alt screen enabled.
   - Ensure mouse reporting is enabled in preferences (e.g., “Report mouse movements” / “Report drag”).
