@@ -25,6 +25,7 @@ All notable changes to this project will be documented in this file.
 - `InputHandler` now reads terminal events via `crossterm::event::poll`/`read` on `tokio::task::spawn_blocking`
 - `logging` is now an opt-in feature (`default = []`), and dead no-op features (`tokio-runtime`, `async-std-runtime`, `mouse-support`, `bracketed-paste`, `focus-reporting`, `testing`) were removed
 - Removed dead `Batch` struct and crate-root `BatchMsgInternal` re-export; marked internal event structs `#[doc(hidden)]`
+- Updated example manifests to `lipgloss-extras` `0.1.2`, dropped unused `crossterm/event-stream` features, and standardized `tokio` `1.55` and `crossterm` `0.29` version requirements
 
 ### Fixed
 - `command::println()` and `command::printf()` now output via the terminal/custom writer and invalidate cached frames; `Program::println()` and `Program::printf()` honor `output_writer` and `without_renderer()`

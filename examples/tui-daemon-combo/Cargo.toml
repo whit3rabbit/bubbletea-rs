@@ -9,7 +9,7 @@ path = "main.rs"
 
 [dependencies]
 bubbletea-rs = { path = "../.." }
-lipgloss-extras = { version = "0.1.1", features = ["full"] }
+lipgloss-extras = { version = "0.1.2", features = ["full"] }
 tokio = { version = "1.55", features = ["full"] }
 clap = { version = "4.6", features = ["derive"] }
 libc = "0.2"

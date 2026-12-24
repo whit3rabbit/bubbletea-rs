@@ -11,4 +11,4 @@ path = "main.rs"
 bubbletea-rs = { path = "../.." }
 tokio = { version = "1.55", features = ["full"] }
 bubbletea-widgets = "0.2.0"
-lipgloss-extras = { version = "0.1.1", features = ["full"] }
+lipgloss-extras = { version = "0.1.2", features = ["full"] }
