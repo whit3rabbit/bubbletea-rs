@@ -197,11 +197,23 @@ async fn cancelled(token: &Option<CancellationToken>) {
     }
 }
 
+/// Decrements `MemoryMonitor::active_tasks` when a task finishes or is aborted.
+struct TaskCountGuard(Option<crate::memory::MemoryMonitor>);
+
+impl Drop for TaskCountGuard {
+    fn drop(&mut self) {
+        if let Some(ref monitor) = self.0 {
+            monitor.task_completed();
+        }
+    }
+}
+
 /// Queues `msg` for the event loop. Runs the commands of a batch or a sequence
 /// first, and returns once they are done and their messages are queued.
 fn deliver(
     msg: Msg,
     event_tx: crate::event::EventSender,
+    monitor: Option<crate::memory::MemoryMonitor>,
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>> {
     use crate::event::{BatchCmdMsg, BatchMsgInternal, SequenceMsg};
 
@@ -210,7 +222,7 @@ fn deliver(
             Ok(sequence) => {
                 for cmd in sequence.0 {
                     if let Some(msg) = cmd.await {
-                        deliver(msg, event_tx.clone()).await;
+                        deliver(msg, event_tx.clone(), monitor.clone()).await;
                     }
                 }
                 return;
@@ -220,7 +232,7 @@ fn deliver(
         let msg = match msg.downcast::<BatchMsgInternal>() {
             Ok(batch) => {
                 for msg in batch.messages {
-                    deliver(msg, event_tx.clone()).await;
+                    deliver(msg, event_tx.clone(), monitor.clone()).await;
                 }
                 return;
             }
@@ -232,9 +244,14 @@ fn deliver(
                 let mut tasks = JoinSet::new();
                 for cmd in batch.0 {
                     let event_tx = event_tx.clone();
+                    let monitor = monitor.clone();
+                    if let Some(ref m) = monitor {
+                        m.task_spawned();
+                    }
                     tasks.spawn(async move {
+                        let _guard = TaskCountGuard(monitor.clone());
                         if let Some(msg) = cmd.await {
-                            deliver(msg, event_tx).await;
+                            deliver(msg, event_tx, monitor).await;
                         }
                     });
                 }
@@ -597,6 +614,7 @@ pub struct ProgramHandle {
     kill_token: CancellationToken,
     quit_token: CancellationToken,
     done_rx: tokio::sync::watch::Receiver<bool>,
+    memory_monitor: Option<crate::memory::MemoryMonitor>,
 }
 
 impl ProgramHandle {
@@ -637,6 +655,16 @@ impl ProgramHandle {
     pub async fn wait(&self) {
         let mut rx = self.done_rx.clone();
         let _ = rx.wait_for(|&done| done).await;
+    }
+
+    /// Returns a reference to the [`MemoryMonitor`](crate::memory::MemoryMonitor), if enabled.
+    pub fn memory_monitor(&self) -> Option<&crate::memory::MemoryMonitor> {
+        self.memory_monitor.as_ref()
+    }
+
+    /// Returns the current [`MemoryHealth`](crate::memory::MemoryHealth), if monitoring is enabled.
+    pub fn memory_health(&self) -> Option<crate::memory::MemoryHealth> {
+        self.memory_monitor.as_ref().map(|m| m.check_health())
     }
 }
 
@@ -873,6 +901,14 @@ impl<M: Model> Program<M> {
         let mut kill_fut = std::pin::pin!(kill_token.cancelled());
         let mut ext_fut = std::pin::pin!(cancelled(&external_cancel));
         let mut quit_fut = std::pin::pin!(quit_token.cancelled());
+        let mut last_rss_sample = Instant::now();
+        let mut rss_sample_counter: u32 = 0;
+
+        if let Some(ref monitor) = self.memory_monitor {
+            if let Some(rss) = crate::memory::current_process_rss_bytes() {
+                monitor.update_peak_memory(rss);
+            }
+        }
 
         let mut result = loop {
             if kill_token.is_cancelled() {
@@ -1028,7 +1064,8 @@ impl<M: Model> Program<M> {
                 Err(msg) => msg,
             };
             if msg.is::<crate::event::SequenceMsg>() {
-                self.spawn_task(deliver(msg, self.event_tx.clone()));
+                let monitor = self.memory_monitor.clone();
+                self.spawn_task(deliver(msg, self.event_tx.clone(), monitor));
                 continue;
             }
             msg = match msg.downcast::<crate::event::BatchMsgInternal>() {
@@ -1076,6 +1113,12 @@ impl<M: Model> Program<M> {
                     if let Some(ref monitor) = self.memory_monitor {
                         monitor.timer_removed();
                     }
+                    if self.active_timers.capacity() > 64
+                        && self.active_timers.len().saturating_mul(4)
+                            < self.active_timers.capacity()
+                    {
+                        self.active_timers.shrink_to_fit();
+                    }
                 }
                 continue;
             }
@@ -1085,6 +1128,9 @@ impl<M: Model> Program<M> {
                     if let Some(ref monitor) = self.memory_monitor {
                         monitor.timer_removed();
                     }
+                }
+                if self.active_timers.capacity() > 64 {
+                    self.active_timers.shrink_to_fit();
                 }
                 continue;
             }
@@ -1159,8 +1205,21 @@ impl<M: Model> Program<M> {
                 Err(err) => break Err(err),
             }
             dirty = true;
+            if pending.is_empty() && pending.capacity() > 256 {
+                pending.shrink_to(64);
+            }
             if let Some(ref monitor) = self.memory_monitor {
                 monitor.message_processed();
+                monitor.set_channel_depth((self.event_rx.len() + pending.len()) as u64);
+                rss_sample_counter = rss_sample_counter.wrapping_add(1);
+                if rss_sample_counter.is_multiple_of(256)
+                    || last_rss_sample.elapsed() >= Duration::from_secs(1)
+                {
+                    if let Some(rss) = crate::memory::current_process_rss_bytes() {
+                        monitor.update_peak_memory(rss);
+                    }
+                    last_rss_sample = Instant::now();
+                }
             }
             if is_quit {
                 break Ok(());
@@ -1470,6 +1529,7 @@ impl<M: Model> Program<M> {
             for _ in 0..remaining {
                 monitor.task_completed();
             }
+            monitor.set_channel_depth(0);
         }
     }
 
@@ -1481,6 +1541,7 @@ impl<M: Model> Program<M> {
             kill_token: self.kill_token.clone(),
             quit_token: self.quit_token.clone(),
             done_rx: self.done_tx.subscribe(),
+            memory_monitor: self.memory_monitor.clone(),
         }
     }
 

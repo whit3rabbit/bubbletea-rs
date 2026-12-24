@@ -627,7 +627,9 @@ where
                 cmd.env(k, v);
             }
         }
-        let output = TokioCommand::from(cmd).output().await;
+        let mut tokio_cmd = TokioCommand::from(cmd);
+        tokio_cmd.kill_on_drop(true);
+        let output = tokio_cmd.output().await;
         Some(f(output))
     })
 }

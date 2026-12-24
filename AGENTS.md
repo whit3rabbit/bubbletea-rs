@@ -327,6 +327,15 @@ When migrating from custom implementations:
 
 https://docs.rs/crate/bubbletea-widgets/latest
 https://docs.rs/crate/lipgloss/latest
+## Long-Running Memory & Profiling Gotchas
+
+- **`MemoryMonitor` metrics**: Enable `.memory_monitoring(true)` and read via `ProgramHandle::memory_monitor()` / `memory_health()` (since `Program::run(self)` consumes `self`). `channel_depth` reflects live queued messages (`event_rx.len() + pending.len()`), and `peak_memory_bytes` samples process RSS via `getrusage(RUSAGE_SELF)` on Unix.
+- **Saturating counters**: `MemoryMonitor::timer_removed()` and `task_completed()` saturate at `0` so an extra decrement never wraps to `u64::MAX`.
+- **Nested task accounting**: Any spawned sub-tasks (such as `BatchCmdMsg` inside `deliver()` for `sequence`) must increment `task_spawned()` and decrement via an RAII `Drop` guard so aborts still balance the counter.
+- **Subprocess cleanup**: `command::exec_process()` sets `kill_on_drop(true)` on `tokio::process::Command` so cancelled command tasks do not leave orphaned OS child processes.
+- **High-water buffer shrinking**: `Terminal::render_buffer` and `Frame::content` shrink back toward 8 KB when idle capacity exceeds 64 KB (and `< 25%` is used), and `Program` shrinks oversized `pending` (`VecDeque`) and `active_timers` (`HashMap`) collections.
+- **Legacy `EVENT_SENDER`**: Kept as a `OnceLock` for backwards compatibility; it retains the first `Program`'s sender for the process lifetime. Prefer `ProgramHandle` or `Program::sender()` in multi-program processes.
+
 ## Releasing
 
 Full procedure: `docs/release.md`. Read it before bumping a version. The parts that go wrong:

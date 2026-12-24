@@ -975,3 +975,132 @@ async fn println_on_empty_view_is_not_wiped_on_exit() {
         "empty view cleared printed output: {text:?}"
     );
 }
+
+#[tokio::test]
+async fn memory_monitor_tracks_channel_depth_peak_rss_and_handle() {
+    struct Burst(usize);
+    impl Model for Burst {
+        fn init() -> (Self, Option<Cmd>) {
+            (Self(0), Some(command::msg(Tick)))
+        }
+        fn update(&mut self, msg: Msg) -> Option<Cmd> {
+            if msg.is::<Tick>() {
+                self.0 += 1;
+                return Some(if self.0 < 5 {
+                    command::msg(Tick)
+                } else {
+                    command::quit()
+                });
+            }
+            None
+        }
+        fn view(&self) -> String {
+            String::new()
+        }
+    }
+
+    let program = Program::<Burst>::builder()
+        .without_renderer()
+        .signal_handler(false)
+        .memory_monitoring(true)
+        .build()
+        .unwrap();
+    let handle = program.handle();
+    let monitor = handle
+        .memory_monitor()
+        .expect("handle should expose monitor")
+        .clone();
+
+    tokio::time::timeout(LIMIT, program.run())
+        .await
+        .expect("hung")
+        .unwrap();
+
+    let health = handle.memory_health().expect("handle should expose health");
+    assert!(health.is_healthy, "expected healthy: {health}");
+    assert!(monitor.get_messages_processed() >= 5);
+    assert_eq!(monitor.get_active_tasks(), 0);
+    assert_eq!(monitor.get_channel_depth(), 0);
+    #[cfg(unix)]
+    assert!(
+        monitor.get_peak_memory_bytes() > 0,
+        "expected non-zero peak RSS on Unix"
+    );
+}
+
+#[tokio::test]
+async fn sequence_with_batch_accounts_and_cleans_up_tasks() {
+    struct Nested;
+    impl Model for Nested {
+        fn init() -> (Self, Option<Cmd>) {
+            let cmd = command::sequence(vec![
+                command::batch(vec![
+                    Box::pin(async {
+                        tokio::time::sleep(Duration::from_millis(5)).await;
+                        Some(Box::new(Tick) as Msg)
+                    }),
+                    Box::pin(async {
+                        tokio::time::sleep(Duration::from_millis(10)).await;
+                        Some(Box::new(Tick) as Msg)
+                    }),
+                ]),
+                command::quit(),
+            ]);
+            (Self, Some(cmd))
+        }
+        fn update(&mut self, _: Msg) -> Option<Cmd> {
+            None
+        }
+        fn view(&self) -> String {
+            String::new()
+        }
+    }
+
+    let program = Program::<Nested>::builder()
+        .without_renderer()
+        .signal_handler(false)
+        .memory_monitoring(true)
+        .build()
+        .unwrap();
+    let handle = program.handle();
+    tokio::time::timeout(LIMIT, program.run())
+        .await
+        .expect("hung")
+        .unwrap();
+    assert_eq!(handle.memory_monitor().unwrap().get_active_tasks(), 0);
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn exec_process_kills_child_on_program_kill() {
+    #[derive(Debug)]
+    struct Sleeper;
+    impl Model for Sleeper {
+        fn init() -> (Self, Option<Cmd>) {
+            let mut cmd = std::process::Command::new("sleep");
+            cmd.arg("60");
+            (Self, Some(command::exec_process(cmd, |_| Box::new(Tick))))
+        }
+        fn update(&mut self, _: Msg) -> Option<Cmd> {
+            None
+        }
+        fn view(&self) -> String {
+            String::new()
+        }
+    }
+
+    let program = Program::<Sleeper>::builder()
+        .without_renderer()
+        .signal_handler(false)
+        .build()
+        .unwrap();
+    let handle = program.handle();
+    let task = tokio::spawn(program.run());
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    handle.kill();
+    let res = tokio::time::timeout(LIMIT, task)
+        .await
+        .expect("hung waiting for exec_process kill")
+        .expect("join error");
+    assert!(matches!(res, Err(Error::ProgramKilled)), "got {res:?}");
+}

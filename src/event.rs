@@ -329,6 +329,14 @@ impl EventReceiver {
             EventReceiver::Bounded(rx) => rx.poll_recv(cx),
         }
     }
+
+    /// Returns the approximate number of queued messages waiting in the channel.
+    pub(crate) fn len(&self) -> usize {
+        match self {
+            EventReceiver::Unbounded(rx) => rx.len(),
+            EventReceiver::Bounded(rx) => rx.len(),
+        }
+    }
 }
 
 /// Global event sender set by Program on startup so commands can emit messages
@@ -353,8 +361,10 @@ impl EventReceiver {
 ///
 /// # Note
 ///
-/// This is automatically initialized by the framework. User code should only
-/// read from it, never write to it.
+/// This is automatically initialized by the framework and kept for backwards
+/// compatibility. Because `OnceLock` retains the first `Program`'s sender for
+/// the process lifetime, prefer [`ProgramHandle`](crate::ProgramHandle) or
+/// [`Program::sender`](crate::Program::sender) in multi-program processes.
 pub static EVENT_SENDER: OnceLock<EventSender> = OnceLock::new();
 
 /// Global timer ID generator for unique timer identification.

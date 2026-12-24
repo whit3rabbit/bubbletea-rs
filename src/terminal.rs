@@ -355,6 +355,17 @@ pub trait TerminalInterface {
     fn size(&self) -> Result<(u16, u16), Error>;
 }
 
+const INITIAL_RENDER_BUFFER_CAP: usize = 8192;
+const MAX_IDLE_RENDER_BUFFER_CAP: usize = 64 * 1024;
+
+/// Shrinks an oversized render buffer back toward its initial capacity after a
+/// transient large frame so long-running TUIs do not pin peak memory forever.
+fn shrink_render_buffer(buf: &mut Vec<u8>) {
+    if buf.capacity() > MAX_IDLE_RENDER_BUFFER_CAP && buf.len().saturating_mul(4) < buf.capacity() {
+        buf.shrink_to(buf.len().max(INITIAL_RENDER_BUFFER_CAP));
+    }
+}
+
 /// Terminal state manager using crossterm for actual terminal control.
 ///
 /// This is the primary terminal implementation that provides full terminal
@@ -438,7 +449,7 @@ impl Terminal {
             full_clear: true,
             last_frame: None,
             output_writer,
-            render_buffer: Vec::with_capacity(8192), // Pre-allocate 8KB buffer
+            render_buffer: Vec::with_capacity(INITIAL_RENDER_BUFFER_CAP), // Pre-allocate 8KB buffer
         })
     }
 
@@ -459,6 +470,12 @@ impl Terminal {
             {
                 last.content.clear(); // Keeps the allocation
                 last.content.push_str(content);
+                if last.content.capacity() > MAX_IDLE_RENDER_BUFFER_CAP
+                    && last.content.len().saturating_mul(4) < last.content.capacity()
+                {
+                    last.content
+                        .shrink_to(last.content.len().max(INITIAL_RENDER_BUFFER_CAP));
+                }
                 return Ok(Some(last));
             }
         }
@@ -525,16 +542,25 @@ impl Terminal {
         if append_newline {
             self.render_buffer.extend_from_slice(b"\r\n");
         }
-        if let Some(writer) = &self.output_writer {
+        let result = if let Some(writer) = &self.output_writer {
             use tokio::io::AsyncWriteExt;
             let mut writer = writer.lock().await;
-            writer.write_all(&self.render_buffer).await?;
-            writer.flush().await?;
+            let mut res = writer.write_all(&self.render_buffer).await;
+            if res.is_ok() {
+                res = writer.flush().await;
+            }
+            res
         } else {
             let mut out = io::stdout().lock();
-            out.write_all(&self.render_buffer)?;
-            out.flush()?;
-        }
+            let mut res = out.write_all(&self.render_buffer);
+            if res.is_ok() {
+                res = out.flush();
+            }
+            res
+        };
+        self.render_buffer.clear();
+        shrink_render_buffer(&mut self.render_buffer);
+        result?;
         self.last_frame = None;
         self.full_clear = true;
         Ok(())
@@ -921,15 +947,20 @@ impl TerminalInterface for Terminal {
         };
 
         if let Some(writer) = self.output_writer.clone() {
-            let buf = &self.render_buffer;
+            let buf = &mut self.render_buffer;
             let last_frame = &mut self.last_frame;
             Box::pin(async move {
                 use tokio::io::AsyncWriteExt;
 
                 // One lock for write and flush, so other holders cannot interleave.
                 let mut writer = writer.lock().await;
-                writer.write_all(buf).await?;
-                writer.flush().await?;
+                let mut res = writer.write_all(buf).await;
+                if res.is_ok() {
+                    res = writer.flush().await;
+                }
+                buf.clear();
+                shrink_render_buffer(buf);
+                res?;
                 // Only now: after a failed write the screen is unknown.
                 *last_frame = frame;
                 Ok(())
@@ -941,6 +972,8 @@ impl TerminalInterface for Terminal {
                 out.flush()?;
                 Ok(())
             })();
+            self.render_buffer.clear();
+            shrink_render_buffer(&mut self.render_buffer);
             if result.is_ok() {
                 self.last_frame = frame;
             }
@@ -1404,5 +1437,18 @@ mod tests {
             frame(&mut t, "one\r\n2\r\nthree", SIZE),
             b"\x1b7\x1b[2;1H\x1b[K2\x1b8"
         );
+    }
+
+    #[test]
+    fn oversized_render_buffer_shrinks_after_small_frame() {
+        let mut t = terminal();
+        let big = "x".repeat(200_000);
+        let _ = t.draw(&big, None);
+        assert!(t.render_buffer.capacity() > MAX_IDLE_RENDER_BUFFER_CAP);
+
+        let _ = t.draw("small", None);
+        t.render_buffer.clear();
+        shrink_render_buffer(&mut t.render_buffer);
+        assert!(t.render_buffer.capacity() <= MAX_IDLE_RENDER_BUFFER_CAP);
     }
 }

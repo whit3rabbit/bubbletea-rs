@@ -44,9 +44,24 @@ impl MemoryMonitor {
         self.active_timers.fetch_add(1, Ordering::Relaxed);
     }
 
-    /// Decrement the timer count.
+    /// Decrement the timer count (saturating at zero).
     pub fn timer_removed(&self) {
-        self.active_timers.fetch_sub(1, Ordering::Relaxed);
+        loop {
+            let current = self.active_timers.load(Ordering::Relaxed);
+            if current == 0
+                || self
+                    .active_timers
+                    .compare_exchange_weak(
+                        current,
+                        current - 1,
+                        Ordering::Relaxed,
+                        Ordering::Relaxed,
+                    )
+                    .is_ok()
+            {
+                break;
+            }
+        }
     }
 
     /// Get the current number of active timers.
@@ -59,9 +74,24 @@ impl MemoryMonitor {
         self.active_tasks.fetch_add(1, Ordering::Relaxed);
     }
 
-    /// Decrement the task count.
+    /// Decrement the task count (saturating at zero).
     pub fn task_completed(&self) {
-        self.active_tasks.fetch_sub(1, Ordering::Relaxed);
+        loop {
+            let current = self.active_tasks.load(Ordering::Relaxed);
+            if current == 0
+                || self
+                    .active_tasks
+                    .compare_exchange_weak(
+                        current,
+                        current - 1,
+                        Ordering::Relaxed,
+                        Ordering::Relaxed,
+                    )
+                    .is_ok()
+            {
+                break;
+            }
+        }
     }
 
     /// Get the current number of active tasks.
@@ -214,6 +244,37 @@ impl std::fmt::Display for MemoryHealth {
     }
 }
 
+/// Returns the current process peak resident set size in bytes, if available.
+///
+/// Uses `libc::getrusage(RUSAGE_SELF)` on Unix (`ru_maxrss` is bytes on macOS/iOS
+/// and KiB on Linux/BSD). Returns `None` on non-Unix platforms.
+pub(crate) fn current_process_rss_bytes() -> Option<u64> {
+    #[cfg(unix)]
+    {
+        // SAFETY: `MaybeUninit<libc::rusage>` is zero-initialized before passing to `getrusage`.
+        let mut usage: libc::rusage = unsafe { std::mem::zeroed() };
+        // SAFETY: `usage` is a valid writable `libc::rusage` pointer.
+        if unsafe { libc::getrusage(libc::RUSAGE_SELF, &mut usage) } == 0 {
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
+            {
+                u64::try_from(usage.ru_maxrss).ok()
+            }
+            #[cfg(not(any(target_os = "macos", target_os = "ios")))]
+            {
+                u64::try_from(usage.ru_maxrss)
+                    .ok()
+                    .map(|kb| kb.saturating_mul(1024))
+            }
+        } else {
+            None
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -268,5 +329,22 @@ mod tests {
 
         monitor.update_peak_memory(2000); // Should update
         assert_eq!(monitor.get_peak_memory_bytes(), 2000);
+    }
+
+    #[test]
+    fn test_counters_saturate_at_zero() {
+        let monitor = MemoryMonitor::new();
+        monitor.timer_removed();
+        monitor.task_completed();
+        assert_eq!(monitor.get_active_timers(), 0);
+        assert_eq!(monitor.get_active_tasks(), 0);
+        assert!(monitor.check_health().is_healthy);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_current_process_rss_bytes_nonzero() {
+        let rss = current_process_rss_bytes().expect("getrusage should succeed");
+        assert!(rss > 0, "expected positive RSS, got {rss}");
     }
 }

@@ -29,6 +29,7 @@ All notable changes to this project will be documented in this file.
 - Updated example manifests to `lipgloss-extras` `0.1.2`, dropped unused `crossterm/event-stream` features, and standardized `tokio` `1.55` and `crossterm` `0.29` version requirements
 
 ### Fixed
+- The resizable table keeps its borders and footer visible on narrow terminals. Documentation previews preserve the terminal width of Japanese characters.
 - `command::println()` and `command::printf()` now output via the terminal/custom writer and invalidate cached frames; `Program::println()` and `Program::printf()` honor `output_writer` and `without_renderer()`
 - `log_to_file()` now installs a minimal std-only `FileLogger` and writes/flushes log records to disk
 - `Program::kill()` and `Program::quit()` use out-of-band tokens so they cannot be dropped when the bounded event channel is full
@@ -41,6 +42,9 @@ All notable changes to this project will be documented in this file.
 - `apply_terminal_msg()` only updates tracked state when the terminal call succeeds
 - `cleanup_tasks()` updates `MemoryMonitor` timer and task counts
 - Removed duplicate `examples/autocomplete` and `examples/cellbuffer` workspace entries in `Cargo.toml`
+- Wired `MemoryMonitor::set_channel_depth()` and periodic Unix `getrusage` RSS sampling for `peak_memory_bytes`, exposed `memory_monitor()` / `memory_health()` on `ProgramHandle`, made `timer_removed()` / `task_completed()` saturating at `0`, and tracked nested `deliver()` batch tasks via an RAII `Drop` guard
+- Enabled `kill_on_drop(true)` on `command::exec_process()` so cancelled command tasks do not leak orphaned subprocesses
+- Added high-water shrinking for `Terminal::render_buffer`, `Frame::content`, `Program`'s `pending` queue, and `active_timers` map
 
 ## [0.1.0] - 2026-12-23
 
