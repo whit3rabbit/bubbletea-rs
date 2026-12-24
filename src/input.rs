@@ -50,9 +50,11 @@
 //! ```
 
 use crate::{Error, KeyMsg, MouseMsg, WindowSizeMsg};
-use crossterm::event::{Event, EventStream, KeyCode, KeyEventKind, KeyModifiers};
-use futures_core::Stream;
+use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
 use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt};
 
 /// Represents different input sources that the `InputHandler` can read from.
@@ -203,7 +205,8 @@ impl InputHandler {
         }
     }
 
-    /// Runs the terminal input handler using crossterm's event stream.
+    /// Runs the terminal input handler using crossterm's polling reader on a
+    /// blocking task (avoiding `crossterm/event-stream` and `futures-core`).
     ///
     /// This method processes standard terminal events including:
     /// - Keyboard input (keys and modifiers)
@@ -218,76 +221,104 @@ impl InputHandler {
     ///
     /// # Returns
     ///
-    /// Returns `Ok(())` when the event stream ends normally, or an `Error`
-    /// if there's an I/O error reading from the terminal.
+    /// Returns `Ok(())` when input ends normally, or an `Error` if there's an
+    /// I/O error reading from the terminal.
     ///
     /// # Errors
     ///
-    /// Returns an error if crossterm's event stream encounters an I/O error.
+    /// Returns an error if crossterm encounters an I/O error.
     async fn run_terminal_input(event_tx: crate::event::EventSender) -> Result<(), Error> {
-        let mut event_stream = EventStream::new();
+        struct StopOnDrop {
+            stop: Arc<AtomicBool>,
+            notify: Arc<tokio::sync::Notify>,
+        }
+        impl Drop for StopOnDrop {
+            fn drop(&mut self) {
+                self.stop.store(true, Ordering::Release);
+                self.notify.notify_waiters();
+            }
+        }
 
-        while let Some(event) =
-            std::future::poll_fn(|cx| Pin::new(&mut event_stream).poll_next(cx)).await
-        {
-            match event {
-                Ok(Event::Key(key_event)) => {
-                    // Windows, and terminals with the kitty keyboard protocol
-                    // enabled, also report releases. Forwarding them would
-                    // double every key.
-                    if key_event.kind == KeyEventKind::Release {
-                        continue;
-                    }
-                    let msg = KeyMsg {
-                        key: key_event.code,
-                        modifiers: key_event.modifiers,
-                    };
-                    if event_tx.send_wait(Box::new(msg)).await.is_err() {
-                        break;
-                    }
+        let stop = Arc::new(AtomicBool::new(false));
+        let stop_notify = Arc::new(tokio::sync::Notify::new());
+        let _guard = StopOnDrop {
+            stop: Arc::clone(&stop),
+            notify: Arc::clone(&stop_notify),
+        };
+        let handle = tokio::runtime::Handle::current();
+
+        let task = tokio::task::spawn_blocking(move || -> Result<(), Error> {
+            loop {
+                if stop.load(Ordering::Acquire) || event_tx.is_closed() {
+                    return Ok(());
                 }
-                Ok(Event::Mouse(mouse_event)) => {
-                    let msg = MouseMsg {
+                if !event::poll(Duration::from_millis(50)).map_err(Error::Io)? {
+                    continue;
+                }
+                let ev = event::read().map_err(Error::Io)?;
+                let msg: crate::Msg = match ev {
+                    Event::Key(key_event) => {
+                        // Windows, and terminals with the kitty keyboard protocol
+                        // enabled, also report releases. Forwarding them would
+                        // double every key.
+                        if key_event.kind == KeyEventKind::Release {
+                            continue;
+                        }
+                        Box::new(KeyMsg {
+                            key: key_event.code,
+                            modifiers: key_event.modifiers,
+                        })
+                    }
+                    Event::Mouse(mouse_event) => Box::new(MouseMsg {
                         x: mouse_event.column,
                         y: mouse_event.row,
                         button: mouse_event.kind,
                         modifiers: mouse_event.modifiers,
-                    };
-                    if event_tx.send_wait(Box::new(msg)).await.is_err() {
-                        break;
+                    }),
+                    Event::Resize(width, height) => Box::new(WindowSizeMsg { width, height }),
+                    Event::FocusGained => Box::new(crate::FocusMsg),
+                    Event::FocusLost => Box::new(crate::BlurMsg),
+                    Event::Paste(pasted_text) => Box::new(crate::event::PasteMsg(pasted_text)),
+                };
+
+                match event_tx.try_send_or_return(msg) {
+                    Ok(()) => {}
+                    Err((Error::ChannelClosed, _)) => return Ok(()),
+                    Err((_, msg)) => {
+                        let sent = handle.block_on(async {
+                            use std::future::Future;
+                            use std::task::Poll;
+
+                            let mut notified = std::pin::pin!(stop_notify.notified());
+                            // Register waiter before checking `stop` to avoid missed wakeups.
+                            notified.as_mut().enable();
+                            if stop.load(Ordering::Acquire) {
+                                return false;
+                            }
+                            let mut send = std::pin::pin!(event_tx.send_wait(msg));
+                            std::future::poll_fn(|cx| {
+                                if notified.as_mut().poll(cx).is_ready() {
+                                    return Poll::Ready(false);
+                                }
+                                if let Poll::Ready(res) = send.as_mut().poll(cx) {
+                                    return Poll::Ready(res.is_ok());
+                                }
+                                Poll::Pending
+                            })
+                            .await
+                        });
+                        if !sent {
+                            return Ok(());
+                        }
                     }
-                }
-                Ok(Event::Resize(width, height)) => {
-                    let msg = WindowSizeMsg { width, height };
-                    if event_tx.send_wait(Box::new(msg)).await.is_err() {
-                        break;
-                    }
-                }
-                Ok(Event::FocusGained) => {
-                    let msg = crate::FocusMsg;
-                    if event_tx.send_wait(Box::new(msg)).await.is_err() {
-                        break;
-                    }
-                }
-                Ok(Event::FocusLost) => {
-                    let msg = crate::BlurMsg;
-                    if event_tx.send_wait(Box::new(msg)).await.is_err() {
-                        break;
-                    }
-                }
-                Ok(Event::Paste(pasted_text)) => {
-                    let msg = crate::event::PasteMsg(pasted_text);
-                    if event_tx.send_wait(Box::new(msg)).await.is_err() {
-                        break;
-                    }
-                }
-                Err(e) => {
-                    return Err(Error::Io(e));
                 }
             }
-        }
+        });
 
-        Ok(())
+        match task.await {
+            Ok(res) => res,
+            Err(_) => Ok(()),
+        }
     }
 
     /// Runs the custom input handler from an async reader.

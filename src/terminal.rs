@@ -31,10 +31,15 @@ use crossterm::{
     execute, queue,
     terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen},
 };
+use std::future::Future;
 use std::io::{self, Write};
+use std::pin::Pin;
 use std::sync::Arc;
 use tokio::io::AsyncWrite;
 use tokio::sync::Mutex;
+
+/// Boxed `Send` future returned by asynchronous [`TerminalInterface`] methods.
+pub type TerminalFuture<'a> = Pin<Box<dyn Future<Output = Result<(), Error>> + Send + 'a>>;
 
 /// A trait for abstracting terminal operations.
 ///
@@ -56,15 +61,14 @@ use tokio::sync::Mutex;
 ///
 /// # async fn example() -> Result<(), Error> {
 /// let mut terminal = Terminal::new(None)?;
-/// terminal.enter_raw_mode().await?;
-/// terminal.hide_cursor().await?;
+/// terminal.enter_raw_mode()?;
+/// terminal.hide_cursor()?;
 /// terminal.render("Hello, world!").await?;
-/// terminal.show_cursor().await?;
-/// terminal.exit_raw_mode().await?;
+/// terminal.show_cursor()?;
+/// terminal.exit_raw_mode()?;
 /// # Ok(())
 /// # }
 /// ```
-#[async_trait::async_trait]
 pub trait TerminalInterface {
     /// Construct a new terminal implementation.
     ///
@@ -103,7 +107,7 @@ pub trait TerminalInterface {
     /// # Errors
     ///
     /// Returns an error if the terminal cannot be switched to raw mode.
-    async fn enter_raw_mode(&mut self) -> Result<(), Error>;
+    fn enter_raw_mode(&mut self) -> Result<(), Error>;
     /// Disable raw mode and restore canonical input processing.
     ///
     /// Restores the terminal to its original state with line buffering,
@@ -118,7 +122,7 @@ pub trait TerminalInterface {
     /// # Errors
     ///
     /// Returns an error if the terminal cannot be restored to canonical mode.
-    async fn exit_raw_mode(&mut self) -> Result<(), Error>;
+    fn exit_raw_mode(&mut self) -> Result<(), Error>;
     /// Enter the alternate screen buffer.
     ///
     /// Switches to an alternate screen buffer, preserving the current terminal
@@ -135,7 +139,7 @@ pub trait TerminalInterface {
     ///
     /// Returns an error if the terminal doesn't support alternate screens
     /// or if the switch fails.
-    async fn enter_alt_screen(&mut self) -> Result<(), Error>;
+    fn enter_alt_screen(&mut self) -> Result<(), Error>;
     /// Leave the alternate screen buffer.
     ///
     /// Switches back to the main screen buffer, restoring the original
@@ -149,7 +153,7 @@ pub trait TerminalInterface {
     /// # Errors
     ///
     /// Returns an error if the switch back to main screen fails.
-    async fn exit_alt_screen(&mut self) -> Result<(), Error>;
+    fn exit_alt_screen(&mut self) -> Result<(), Error>;
     /// Enable basic mouse capture.
     ///
     /// Enables the terminal to capture mouse events including clicks,
@@ -159,7 +163,7 @@ pub trait TerminalInterface {
     /// # Errors
     ///
     /// Returns an error if mouse capture cannot be enabled.
-    async fn enable_mouse(&mut self) -> Result<(), Error>;
+    fn enable_mouse(&mut self) -> Result<(), Error>;
     /// Enable cell-motion mouse reporting.
     ///
     /// Reports clicks, the wheel, and movement from cell to cell while a button
@@ -169,7 +173,7 @@ pub trait TerminalInterface {
     /// # Errors
     ///
     /// Returns an error if cell-motion mouse reporting cannot be enabled.
-    async fn enable_mouse_cell_motion(&mut self) -> Result<(), Error>;
+    fn enable_mouse_cell_motion(&mut self) -> Result<(), Error>;
     /// Enable high-resolution mouse reporting.
     ///
     /// Enables reporting of all mouse movement, including sub-cell movements.
@@ -185,7 +189,7 @@ pub trait TerminalInterface {
     /// # Errors
     ///
     /// Returns an error if all-motion mouse reporting cannot be enabled.
-    async fn enable_mouse_all_motion(&mut self) -> Result<(), Error>;
+    fn enable_mouse_all_motion(&mut self) -> Result<(), Error>;
     /// Disable all mouse capture modes.
     ///
     /// Disables mouse event capture and reporting. After calling this,
@@ -194,7 +198,7 @@ pub trait TerminalInterface {
     /// # Errors
     ///
     /// Returns an error if mouse capture cannot be disabled.
-    async fn disable_mouse(&mut self) -> Result<(), Error>;
+    fn disable_mouse(&mut self) -> Result<(), Error>;
     /// Enable terminal focus change reporting.
     ///
     /// Enables the terminal to report when it gains or loses focus.
@@ -210,7 +214,7 @@ pub trait TerminalInterface {
     /// # Errors
     ///
     /// Returns an error if focus reporting cannot be enabled.
-    async fn enable_focus_reporting(&mut self) -> Result<(), Error>;
+    fn enable_focus_reporting(&mut self) -> Result<(), Error>;
     /// Disable terminal focus change reporting.
     ///
     /// Disables focus change event reporting. The terminal will no longer
@@ -219,7 +223,7 @@ pub trait TerminalInterface {
     /// # Errors
     ///
     /// Returns an error if focus reporting cannot be disabled.
-    async fn disable_focus_reporting(&mut self) -> Result<(), Error>;
+    fn disable_focus_reporting(&mut self) -> Result<(), Error>;
     /// Enable bracketed paste mode.
     ///
     /// Enables bracketed paste mode, which wraps pasted text in special
@@ -236,7 +240,7 @@ pub trait TerminalInterface {
     /// # Errors
     ///
     /// Returns an error if bracketed paste mode cannot be enabled.
-    async fn enable_bracketed_paste(&mut self) -> Result<(), Error>;
+    fn enable_bracketed_paste(&mut self) -> Result<(), Error>;
     /// Disable bracketed paste mode.
     ///
     /// Disables bracketed paste mode, returning to normal paste behavior
@@ -245,7 +249,7 @@ pub trait TerminalInterface {
     /// # Errors
     ///
     /// Returns an error if bracketed paste mode cannot be disabled.
-    async fn disable_bracketed_paste(&mut self) -> Result<(), Error>;
+    fn disable_bracketed_paste(&mut self) -> Result<(), Error>;
     /// Show the cursor if hidden.
     ///
     /// Makes the cursor visible if it was previously hidden. This is typically
@@ -255,7 +259,7 @@ pub trait TerminalInterface {
     /// # Errors
     ///
     /// Returns an error if the cursor visibility cannot be changed.
-    async fn show_cursor(&mut self) -> Result<(), Error>;
+    fn show_cursor(&mut self) -> Result<(), Error>;
     /// Hide the cursor if visible.
     ///
     /// Hides the cursor from view. This is commonly done in TUI applications
@@ -265,11 +269,11 @@ pub trait TerminalInterface {
     /// # Errors
     ///
     /// Returns an error if the cursor visibility cannot be changed.
-    async fn hide_cursor(&mut self) -> Result<(), Error>;
+    fn hide_cursor(&mut self) -> Result<(), Error>;
     /// Set the terminal window title.
     ///
     /// Does nothing by default, so existing implementations keep compiling.
-    async fn set_window_title(&mut self, _title: &str) -> Result<(), Error> {
+    fn set_window_title(&mut self, _title: &str) -> Result<(), Error> {
         Ok(())
     }
 
@@ -282,14 +286,14 @@ pub trait TerminalInterface {
     /// # Errors
     ///
     /// Returns an error if the screen cannot be cleared.
-    async fn clear(&mut self) -> Result<(), Error>;
+    fn clear(&mut self) -> Result<(), Error>;
     /// Print a line directly to the terminal output, bypassing the renderer.
     ///
     /// Implementations should append a newline (using `\r\n` when in raw mode)
     /// and mark the screen state as invalidated so the next frame redraws cleanly.
     /// Does nothing by default so existing implementations keep compiling.
-    async fn print_line(&mut self, _text: &str) -> Result<(), Error> {
-        Ok(())
+    fn print_line<'a>(&'a mut self, _text: &'a str) -> TerminalFuture<'a> {
+        Box::pin(std::future::ready(Ok(())))
     }
     /// Print pre-formatted text directly to the terminal output without adding
     /// a trailing newline, bypassing the renderer.
@@ -297,8 +301,8 @@ pub trait TerminalInterface {
     /// Implementations should mark the screen state as invalidated so the next
     /// frame redraws cleanly. Does nothing by default so existing
     /// implementations keep compiling.
-    async fn print_formatted(&mut self, _text: &str) -> Result<(), Error> {
-        Ok(())
+    fn print_formatted<'a>(&'a mut self, _text: &'a str) -> TerminalFuture<'a> {
+        Box::pin(std::future::ready(Ok(())))
     }
     /// Forget what is on screen, so the next frame is drawn in full.
     ///
@@ -327,7 +331,7 @@ pub trait TerminalInterface {
     ///
     /// Returns an error if the content cannot be written to the terminal
     /// or output writer.
-    async fn render(&mut self, content: &str) -> Result<(), Error>;
+    fn render<'a>(&'a mut self, content: &'a str) -> TerminalFuture<'a>;
     /// Get the current terminal size as (columns, rows).
     ///
     /// Returns the current dimensions of the terminal in character cells.
@@ -384,17 +388,17 @@ pub trait TerminalInterface {
 /// let mut terminal = Terminal::new(None)?;
 ///
 /// // Set up terminal for TUI mode
-/// terminal.enter_raw_mode().await?;
-/// terminal.enter_alt_screen().await?;
-/// terminal.hide_cursor().await?;
+/// terminal.enter_raw_mode()?;
+/// terminal.enter_alt_screen()?;
+/// terminal.hide_cursor()?;
 ///
 /// // Render some content
 /// terminal.render("Hello, TUI world!").await?;
 ///
 /// // Clean up (or rely on Drop)
-/// terminal.show_cursor().await?;
-/// terminal.exit_alt_screen().await?;
-/// terminal.exit_raw_mode().await?;
+/// terminal.show_cursor()?;
+/// terminal.exit_alt_screen()?;
+/// terminal.exit_raw_mode()?;
 /// # Ok(())
 /// # }
 /// ```
@@ -705,7 +709,6 @@ fn open_styles(mut open: u32, params: &str) -> u32 {
     open
 }
 
-#[async_trait::async_trait]
 impl TerminalInterface for Terminal {
     fn new(output_writer: Option<Arc<Mutex<dyn AsyncWrite + Send + Unpin>>>) -> Result<Self, Error>
     where
@@ -725,7 +728,7 @@ impl TerminalInterface for Terminal {
         })
     }
 
-    async fn enter_raw_mode(&mut self) -> Result<(), Error> {
+    fn enter_raw_mode(&mut self) -> Result<(), Error> {
         if !self.raw_mode {
             if self.output_writer.is_none() {
                 terminal::enable_raw_mode()?;
@@ -736,7 +739,7 @@ impl TerminalInterface for Terminal {
         Ok(())
     }
 
-    async fn exit_raw_mode(&mut self) -> Result<(), Error> {
+    fn exit_raw_mode(&mut self) -> Result<(), Error> {
         if self.raw_mode {
             if self.output_writer.is_none() {
                 terminal::disable_raw_mode()?;
@@ -746,7 +749,7 @@ impl TerminalInterface for Terminal {
         Ok(())
     }
 
-    async fn enter_alt_screen(&mut self) -> Result<(), Error> {
+    fn enter_alt_screen(&mut self) -> Result<(), Error> {
         if !self.alt_screen {
             if self.output_writer.is_none() {
                 execute!(io::stdout(), EnterAlternateScreen)?;
@@ -760,7 +763,7 @@ impl TerminalInterface for Terminal {
         Ok(())
     }
 
-    async fn exit_alt_screen(&mut self) -> Result<(), Error> {
+    fn exit_alt_screen(&mut self) -> Result<(), Error> {
         if self.alt_screen {
             if self.output_writer.is_none() {
                 execute!(io::stdout(), LeaveAlternateScreen)?;
@@ -772,7 +775,7 @@ impl TerminalInterface for Terminal {
         Ok(())
     }
 
-    async fn enable_mouse(&mut self) -> Result<(), Error> {
+    fn enable_mouse(&mut self) -> Result<(), Error> {
         if !matches!(self.mouse_motion, MouseMotion::All) {
             if self.output_writer.is_none() {
                 execute!(io::stdout(), EnableMouseCapture)?;
@@ -782,11 +785,11 @@ impl TerminalInterface for Terminal {
         Ok(())
     }
 
-    async fn enable_mouse_cell_motion(&mut self) -> Result<(), Error> {
+    fn enable_mouse_cell_motion(&mut self) -> Result<(), Error> {
         // Crossterm reads the mouse through the Windows API there, which has no
         // such mode.
         #[cfg(windows)]
-        self.enable_mouse().await?;
+        self.enable_mouse()?;
         // Crossterm only offers all motion (1003), so these are its sequences
         // without that one. It goes first, since turning it off may turn off
         // mouse reports altogether.
@@ -802,11 +805,11 @@ impl TerminalInterface for Terminal {
         Ok(())
     }
 
-    async fn enable_mouse_all_motion(&mut self) -> Result<(), Error> {
-        self.enable_mouse().await
+    fn enable_mouse_all_motion(&mut self) -> Result<(), Error> {
+        self.enable_mouse()
     }
 
-    async fn disable_mouse(&mut self) -> Result<(), Error> {
+    fn disable_mouse(&mut self) -> Result<(), Error> {
         if !matches!(self.mouse_motion, MouseMotion::None) {
             if self.output_writer.is_none() {
                 execute!(io::stdout(), DisableMouseCapture)?;
@@ -816,7 +819,7 @@ impl TerminalInterface for Terminal {
         Ok(())
     }
 
-    async fn enable_focus_reporting(&mut self) -> Result<(), Error> {
+    fn enable_focus_reporting(&mut self) -> Result<(), Error> {
         if !self.focus_reporting {
             if self.output_writer.is_none() {
                 execute!(io::stdout(), EnableFocusChange)?;
@@ -826,7 +829,7 @@ impl TerminalInterface for Terminal {
         Ok(())
     }
 
-    async fn disable_focus_reporting(&mut self) -> Result<(), Error> {
+    fn disable_focus_reporting(&mut self) -> Result<(), Error> {
         if self.focus_reporting {
             if self.output_writer.is_none() {
                 execute!(io::stdout(), DisableFocusChange)?;
@@ -836,7 +839,7 @@ impl TerminalInterface for Terminal {
         Ok(())
     }
 
-    async fn enable_bracketed_paste(&mut self) -> Result<(), Error> {
+    fn enable_bracketed_paste(&mut self) -> Result<(), Error> {
         if !self.bracketed_paste {
             if self.output_writer.is_none() {
                 execute!(io::stdout(), EnableBracketedPaste)?;
@@ -846,7 +849,7 @@ impl TerminalInterface for Terminal {
         Ok(())
     }
 
-    async fn disable_bracketed_paste(&mut self) -> Result<(), Error> {
+    fn disable_bracketed_paste(&mut self) -> Result<(), Error> {
         if self.bracketed_paste {
             if self.output_writer.is_none() {
                 execute!(io::stdout(), DisableBracketedPaste)?;
@@ -856,7 +859,7 @@ impl TerminalInterface for Terminal {
         Ok(())
     }
 
-    async fn show_cursor(&mut self) -> Result<(), Error> {
+    fn show_cursor(&mut self) -> Result<(), Error> {
         if !self.cursor_visible {
             if self.output_writer.is_none() {
                 execute!(io::stdout(), Show)?;
@@ -866,7 +869,7 @@ impl TerminalInterface for Terminal {
         Ok(())
     }
 
-    async fn hide_cursor(&mut self) -> Result<(), Error> {
+    fn hide_cursor(&mut self) -> Result<(), Error> {
         if self.cursor_visible {
             if self.output_writer.is_none() {
                 execute!(io::stdout(), Hide)?;
@@ -876,7 +879,7 @@ impl TerminalInterface for Terminal {
         Ok(())
     }
 
-    async fn clear(&mut self) -> Result<(), Error> {
+    fn clear(&mut self) -> Result<(), Error> {
         self.full_clear = true;
         self.last_frame = None;
         if self.output_writer.is_none() {
@@ -885,15 +888,15 @@ impl TerminalInterface for Terminal {
         Ok(())
     }
 
-    async fn print_line(&mut self, text: &str) -> Result<(), Error> {
-        self.write_raw_text(text, true).await
+    fn print_line<'a>(&'a mut self, text: &'a str) -> TerminalFuture<'a> {
+        Box::pin(self.write_raw_text(text, true))
     }
 
-    async fn print_formatted(&mut self, text: &str) -> Result<(), Error> {
-        self.write_raw_text(text, false).await
+    fn print_formatted<'a>(&'a mut self, text: &'a str) -> TerminalFuture<'a> {
+        Box::pin(self.write_raw_text(text, false))
     }
 
-    async fn set_window_title(&mut self, title: &str) -> Result<(), Error> {
+    fn set_window_title(&mut self, title: &str) -> Result<(), Error> {
         if self.output_writer.is_none() {
             execute!(io::stdout(), terminal::SetTitle(title))?;
         }
@@ -904,7 +907,7 @@ impl TerminalInterface for Terminal {
         self.last_frame = None;
     }
 
-    async fn render(&mut self, content: &str) -> Result<(), Error> {
+    fn render<'a>(&'a mut self, content: &'a str) -> TerminalFuture<'a> {
         // Only for stdout: the size says nothing about a custom writer.
         let size = match self.output_writer {
             Some(_) => None,
@@ -912,23 +915,37 @@ impl TerminalInterface for Terminal {
         };
         // Build the whole frame first and write it once. Flushing the clear
         // separately shows a blank screen between frames, which flickers.
-        let frame = self.draw(content, size)?;
+        let frame = match self.draw(content, size) {
+            Ok(frame) => frame,
+            Err(err) => return Box::pin(std::future::ready(Err(err))),
+        };
 
-        if let Some(writer) = &self.output_writer {
-            use tokio::io::AsyncWriteExt;
+        if let Some(writer) = self.output_writer.clone() {
+            let buf = &self.render_buffer;
+            let last_frame = &mut self.last_frame;
+            Box::pin(async move {
+                use tokio::io::AsyncWriteExt;
 
-            // One lock for write and flush, so other holders cannot interleave.
-            let mut writer = writer.lock().await;
-            writer.write_all(&self.render_buffer).await?;
-            writer.flush().await?;
+                // One lock for write and flush, so other holders cannot interleave.
+                let mut writer = writer.lock().await;
+                writer.write_all(buf).await?;
+                writer.flush().await?;
+                // Only now: after a failed write the screen is unknown.
+                *last_frame = frame;
+                Ok(())
+            })
         } else {
-            let mut out = io::stdout().lock();
-            out.write_all(&self.render_buffer)?;
-            out.flush()?;
+            let result = (|| -> Result<(), Error> {
+                let mut out = io::stdout().lock();
+                out.write_all(&self.render_buffer)?;
+                out.flush()?;
+                Ok(())
+            })();
+            if result.is_ok() {
+                self.last_frame = frame;
+            }
+            Box::pin(std::future::ready(result))
         }
-        // Only now: after a failed write the screen is unknown.
-        self.last_frame = frame;
-        Ok(())
     }
 
     fn size(&self) -> Result<(u16, u16), Error> {
@@ -1010,8 +1027,8 @@ impl Drop for Terminal {
 /// let mut dummy = DummyTerminal::new(None)?;
 ///
 /// // These all succeed but do nothing
-/// dummy.enter_raw_mode().await?;
-/// dummy.hide_cursor().await?;
+/// dummy.enter_raw_mode()?;
+/// dummy.hide_cursor()?;
 /// dummy.render("This won't be displayed").await?;
 /// # Ok(())
 /// # }
@@ -1020,85 +1037,90 @@ pub struct DummyTerminal {
     output_writer: Option<Arc<Mutex<dyn AsyncWrite + Send + Unpin>>>,
 }
 
-#[async_trait::async_trait]
 impl TerminalInterface for DummyTerminal {
     fn new(
         output_writer: Option<Arc<Mutex<dyn AsyncWrite + Send + Unpin>>>,
     ) -> Result<Self, Error> {
         Ok(Self { output_writer })
     }
-    async fn enter_raw_mode(&mut self) -> Result<(), Error> {
+    fn enter_raw_mode(&mut self) -> Result<(), Error> {
         Ok(())
     }
-    async fn exit_raw_mode(&mut self) -> Result<(), Error> {
+    fn exit_raw_mode(&mut self) -> Result<(), Error> {
         Ok(())
     }
-    async fn enter_alt_screen(&mut self) -> Result<(), Error> {
+    fn enter_alt_screen(&mut self) -> Result<(), Error> {
         Ok(())
     }
-    async fn exit_alt_screen(&mut self) -> Result<(), Error> {
+    fn exit_alt_screen(&mut self) -> Result<(), Error> {
         Ok(())
     }
-    async fn enable_mouse(&mut self) -> Result<(), Error> {
+    fn enable_mouse(&mut self) -> Result<(), Error> {
         Ok(())
     }
-    async fn enable_mouse_cell_motion(&mut self) -> Result<(), Error> {
+    fn enable_mouse_cell_motion(&mut self) -> Result<(), Error> {
         Ok(())
     }
-    async fn enable_mouse_all_motion(&mut self) -> Result<(), Error> {
+    fn enable_mouse_all_motion(&mut self) -> Result<(), Error> {
         Ok(())
     }
-    async fn disable_mouse(&mut self) -> Result<(), Error> {
+    fn disable_mouse(&mut self) -> Result<(), Error> {
         Ok(())
     }
-    async fn enable_focus_reporting(&mut self) -> Result<(), Error> {
+    fn enable_focus_reporting(&mut self) -> Result<(), Error> {
         Ok(())
     }
-    async fn disable_focus_reporting(&mut self) -> Result<(), Error> {
+    fn disable_focus_reporting(&mut self) -> Result<(), Error> {
         Ok(())
     }
-    async fn enable_bracketed_paste(&mut self) -> Result<(), Error> {
+    fn enable_bracketed_paste(&mut self) -> Result<(), Error> {
         Ok(())
     }
-    async fn disable_bracketed_paste(&mut self) -> Result<(), Error> {
+    fn disable_bracketed_paste(&mut self) -> Result<(), Error> {
         Ok(())
     }
-    async fn show_cursor(&mut self) -> Result<(), Error> {
+    fn show_cursor(&mut self) -> Result<(), Error> {
         Ok(())
     }
-    async fn hide_cursor(&mut self) -> Result<(), Error> {
+    fn hide_cursor(&mut self) -> Result<(), Error> {
         Ok(())
     }
-    async fn clear(&mut self) -> Result<(), Error> {
+    fn clear(&mut self) -> Result<(), Error> {
         Ok(())
     }
-    async fn print_line(&mut self, text: &str) -> Result<(), Error> {
-        if let Some(writer) = &mut self.output_writer {
-            use tokio::io::AsyncWriteExt;
-            let mut writer = writer.lock().await;
-            writer.write_all(text.as_bytes()).await?;
-            writer.write_all(b"\n").await?;
-            writer.flush().await?;
-        }
-        Ok(())
+    fn print_line<'a>(&'a mut self, text: &'a str) -> TerminalFuture<'a> {
+        Box::pin(async move {
+            if let Some(writer) = &mut self.output_writer {
+                use tokio::io::AsyncWriteExt;
+                let mut writer = writer.lock().await;
+                writer.write_all(text.as_bytes()).await?;
+                writer.write_all(b"\n").await?;
+                writer.flush().await?;
+            }
+            Ok(())
+        })
     }
-    async fn print_formatted(&mut self, text: &str) -> Result<(), Error> {
-        if let Some(writer) = &mut self.output_writer {
-            use tokio::io::AsyncWriteExt;
-            let mut writer = writer.lock().await;
-            writer.write_all(text.as_bytes()).await?;
-            writer.flush().await?;
-        }
-        Ok(())
+    fn print_formatted<'a>(&'a mut self, text: &'a str) -> TerminalFuture<'a> {
+        Box::pin(async move {
+            if let Some(writer) = &mut self.output_writer {
+                use tokio::io::AsyncWriteExt;
+                let mut writer = writer.lock().await;
+                writer.write_all(text.as_bytes()).await?;
+                writer.flush().await?;
+            }
+            Ok(())
+        })
     }
-    async fn render(&mut self, content: &str) -> Result<(), Error> {
-        if let Some(writer) = &mut self.output_writer {
-            use tokio::io::AsyncWriteExt;
-            let mut writer = writer.lock().await;
-            writer.write_all(content.as_bytes()).await?;
-            writer.flush().await?;
-        }
-        Ok(())
+    fn render<'a>(&'a mut self, content: &'a str) -> TerminalFuture<'a> {
+        Box::pin(async move {
+            if let Some(writer) = &mut self.output_writer {
+                use tokio::io::AsyncWriteExt;
+                let mut writer = writer.lock().await;
+                writer.write_all(content.as_bytes()).await?;
+                writer.flush().await?;
+            }
+            Ok(())
+        })
     }
     fn size(&self) -> Result<(u16, u16), Error> {
         Ok((0, 0))

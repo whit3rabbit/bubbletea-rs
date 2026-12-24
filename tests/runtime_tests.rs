@@ -216,7 +216,7 @@ fn run_is_send_for_models_that_are_not_sync() {
 
 // A shutdown must not wait for tasks blocked on a full queue. The token is
 // cancelled from update(), when the other 199 tasks are already blocked.
-static STOP: std::sync::OnceLock<tokio_util::sync::CancellationToken> = std::sync::OnceLock::new();
+static STOP: std::sync::OnceLock<bubbletea_rs::CancellationToken> = std::sync::OnceLock::new();
 model!(
     Full,
     Some(command::batch(
@@ -444,13 +444,13 @@ async fn mouse_cell_motion_does_not_report_hovering() {
     use bubbletea_rs::{Terminal, TerminalInterface};
     if pty::is_child() {
         let mut term = <Terminal as TerminalInterface>::new(None).unwrap();
-        term.enable_mouse_cell_motion().await.unwrap();
+        term.enable_mouse_cell_motion().unwrap();
         println!("<all>");
-        term.enable_mouse_all_motion().await.unwrap();
+        term.enable_mouse_all_motion().unwrap();
         println!("<cell>");
-        term.enable_mouse_cell_motion().await.unwrap();
+        term.enable_mouse_cell_motion().unwrap();
         println!("<off>");
-        term.disable_mouse().await.unwrap();
+        term.disable_mouse().unwrap();
         return;
     }
     let output = pty::rerun("mouse_cell_motion_does_not_report_hovering");
@@ -500,13 +500,13 @@ async fn a_stalled_writer_does_not_block_cancellation_or_signals() {
         pty::rerun("a_stalled_writer_does_not_block_cancellation_or_signals");
         return;
     }
-    let build = |token: &tokio_util::sync::CancellationToken| {
+    let build = |token: &bubbletea_rs::CancellationToken| {
         let builder = Program::<Paste>::builder().context(token.clone());
         builder.input(tokio::io::empty()).output(Stalled).build()
     };
     let wait = Duration::from_millis(100);
 
-    let token = tokio_util::sync::CancellationToken::new();
+    let token = bubbletea_rs::CancellationToken::new();
     let run = tokio::spawn(build(&token).unwrap().run());
     tokio::time::sleep(wait).await;
     token.cancel();
@@ -916,4 +916,26 @@ async fn immediate_commands_fast_path_without_spawning_tasks() {
         .unwrap();
     assert_eq!(model.0, 10);
     assert_eq!(monitor.get_active_tasks(), 0);
+}
+
+#[tokio::test]
+async fn cancellation_token_wakes_waiters_and_shares_state() {
+    let token = bubbletea_rs::CancellationToken::new();
+    let clone = token.clone();
+    assert!(!token.is_cancelled());
+    assert!(!clone.is_cancelled());
+
+    let waiter = tokio::spawn(async move {
+        clone.cancelled().await;
+    });
+    tokio::task::yield_now().await;
+    assert!(!waiter.is_finished());
+
+    token.cancel();
+    assert!(token.is_cancelled());
+    tokio::time::timeout(LIMIT, waiter).await.unwrap().unwrap();
+    // Calling cancelled() after cancellation resolves immediately.
+    tokio::time::timeout(LIMIT, token.cancelled())
+        .await
+        .unwrap();
 }

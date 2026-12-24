@@ -29,12 +29,12 @@ pub enum MouseMotion {
     All,
 }
 
+use crate::event::CancellationToken;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::io::AsyncWrite;
 use tokio::sync::Mutex;
 use tokio::task::JoinSet;
-use tokio_util::sync::CancellationToken;
 
 /// Turns a caught panic payload into the documented error.
 fn program_panic(payload: Box<dyn Any + Send>) -> Error {
@@ -790,22 +790,22 @@ impl<M: Model> Program<M> {
 
         // Setup terminal
         if let Some(terminal) = &mut self.terminal {
-            terminal.enter_raw_mode().await?;
+            terminal.enter_raw_mode()?;
             if self.config.alt_screen {
-                terminal.enter_alt_screen().await?;
+                terminal.enter_alt_screen()?;
             }
             match self.config.mouse_motion {
-                MouseMotion::Cell => terminal.enable_mouse_cell_motion().await?,
-                MouseMotion::All => terminal.enable_mouse_all_motion().await?,
+                MouseMotion::Cell => terminal.enable_mouse_cell_motion()?,
+                MouseMotion::All => terminal.enable_mouse_all_motion()?,
                 MouseMotion::None => (),
             }
             if self.config.report_focus {
-                terminal.enable_focus_reporting().await?;
+                terminal.enable_focus_reporting()?;
             }
             if self.config.bracketed_paste {
-                terminal.enable_bracketed_paste().await?;
+                terminal.enable_bracketed_paste()?;
             }
-            terminal.hide_cursor().await?;
+            terminal.hide_cursor()?;
         }
 
         let catch = self.config.catch_panics;
@@ -1044,7 +1044,7 @@ impl<M: Model> Program<M> {
             };
             if msg.is::<crate::event::ClearScreenMsg>() {
                 if let Some(terminal) = &mut self.terminal {
-                    let _ = terminal.clear().await;
+                    let _ = terminal.clear();
                 }
                 last_view = None;
                 dirty = true;
@@ -1139,7 +1139,7 @@ impl<M: Model> Program<M> {
             }
 
             // Messages that change the terminal and are also passed to the model.
-            let (returned, invalidated) = self.apply_terminal_msg(msg).await;
+            let (returned, invalidated) = self.apply_terminal_msg(msg);
             msg = returned;
             if invalidated || msg.is::<WindowSizeMsg>() {
                 last_view = None; // The screen no longer matches the last frame
@@ -1181,13 +1181,13 @@ impl<M: Model> Program<M> {
 
         // Restore terminal state on exit
         if let Some(terminal) = &mut self.terminal {
-            let _ = terminal.show_cursor().await;
-            let _ = terminal.disable_mouse().await;
-            let _ = terminal.disable_focus_reporting().await;
-            let _ = terminal.disable_bracketed_paste().await;
+            let _ = terminal.show_cursor();
+            let _ = terminal.disable_mouse();
+            let _ = terminal.disable_focus_reporting();
+            let _ = terminal.disable_bracketed_paste();
             // No-op unless active. A command may have entered it at runtime.
-            let _ = terminal.exit_alt_screen().await;
-            let _ = terminal.exit_raw_mode().await;
+            let _ = terminal.exit_alt_screen();
+            let _ = terminal.exit_raw_mode();
         }
 
         // Cleanup: cancel all tasks and wait for them to complete
@@ -1363,63 +1363,61 @@ impl<M: Model> Program<M> {
     ///
     /// Also records each change, so that resuming from a suspend restores the
     /// current modes rather than the ones the program started with.
-    ///
-    /// Takes ownership because `&Msg` is not `Send` and may not cross an await.
-    async fn apply_terminal_msg(&mut self, msg: Msg) -> (Msg, bool) {
+    fn apply_terminal_msg(&mut self, msg: Msg) -> (Msg, bool) {
         use crate::event::*;
 
         let Some(terminal) = &mut self.terminal else {
             return (msg, false);
         };
         if msg.is::<EnterAltScreenMsg>() {
-            if terminal.enter_alt_screen().await.is_ok() {
+            if terminal.enter_alt_screen().is_ok() {
                 self.config.alt_screen = true;
                 return (msg, true);
             }
         } else if msg.is::<ExitAltScreenMsg>() {
-            if terminal.exit_alt_screen().await.is_ok() {
+            if terminal.exit_alt_screen().is_ok() {
                 self.config.alt_screen = false;
                 return (msg, true);
             }
         } else if msg.is::<EnableMouseCellMotionMsg>() {
-            if terminal.enable_mouse_cell_motion().await.is_ok() {
+            if terminal.enable_mouse_cell_motion().is_ok() {
                 self.config.mouse_motion = MouseMotion::Cell;
             }
         } else if msg.is::<EnableMouseAllMotionMsg>() {
-            if terminal.enable_mouse_all_motion().await.is_ok() {
+            if terminal.enable_mouse_all_motion().is_ok() {
                 self.config.mouse_motion = MouseMotion::All;
             }
         } else if msg.is::<DisableMouseMsg>() {
-            if terminal.disable_mouse().await.is_ok() {
+            if terminal.disable_mouse().is_ok() {
                 self.config.mouse_motion = MouseMotion::None;
             }
         } else if msg.is::<EnableReportFocusMsg>() {
-            if terminal.enable_focus_reporting().await.is_ok() {
+            if terminal.enable_focus_reporting().is_ok() {
                 self.config.report_focus = true;
             }
         } else if msg.is::<DisableReportFocusMsg>() {
-            if terminal.disable_focus_reporting().await.is_ok() {
+            if terminal.disable_focus_reporting().is_ok() {
                 self.config.report_focus = false;
             }
         } else if msg.is::<EnableBracketedPasteMsg>() {
-            if terminal.enable_bracketed_paste().await.is_ok() {
+            if terminal.enable_bracketed_paste().is_ok() {
                 self.config.bracketed_paste = true;
             }
         } else if msg.is::<DisableBracketedPasteMsg>() {
-            if terminal.disable_bracketed_paste().await.is_ok() {
+            if terminal.disable_bracketed_paste().is_ok() {
                 self.config.bracketed_paste = false;
             }
         } else if msg.is::<ShowCursorMsg>() {
-            if terminal.show_cursor().await.is_ok() {
+            if terminal.show_cursor().is_ok() {
                 self.cursor_visible = true;
             }
         } else if msg.is::<HideCursorMsg>() {
-            if terminal.hide_cursor().await.is_ok() {
+            if terminal.hide_cursor().is_ok() {
                 self.cursor_visible = false;
             }
         } else if msg.is::<SetWindowTitleMsg>() {
             let title = msg.downcast_ref::<SetWindowTitleMsg>().map(|m| m.0.clone());
-            let _ = terminal.set_window_title(&title.unwrap_or_default()).await;
+            let _ = terminal.set_window_title(&title.unwrap_or_default());
         }
         (msg, false)
     }
@@ -1626,12 +1624,12 @@ impl<M: Model> Program<M> {
                     }
                 }
             };
-            record(terminal.show_cursor().await);
-            record(terminal.disable_mouse().await);
-            record(terminal.disable_focus_reporting().await);
-            record(terminal.disable_bracketed_paste().await);
-            record(terminal.exit_alt_screen().await);
-            record(terminal.exit_raw_mode().await);
+            record(terminal.show_cursor());
+            record(terminal.disable_mouse());
+            record(terminal.disable_focus_reporting());
+            record(terminal.disable_bracketed_paste());
+            record(terminal.exit_alt_screen());
+            record(terminal.exit_raw_mode());
             if let Some(err) = first_err {
                 return Err(err);
             }
@@ -1646,23 +1644,23 @@ impl<M: Model> Program<M> {
     /// and hiding the cursor.
     pub async fn restore_terminal(&mut self) -> Result<(), Error> {
         if let Some(terminal) = &mut self.terminal {
-            terminal.enter_raw_mode().await?;
+            terminal.enter_raw_mode()?;
             if self.config.alt_screen {
-                terminal.enter_alt_screen().await?;
+                terminal.enter_alt_screen()?;
             }
             match self.config.mouse_motion {
-                MouseMotion::Cell => terminal.enable_mouse_cell_motion().await?,
-                MouseMotion::All => terminal.enable_mouse_all_motion().await?,
+                MouseMotion::Cell => terminal.enable_mouse_cell_motion()?,
+                MouseMotion::All => terminal.enable_mouse_all_motion()?,
                 MouseMotion::None => (),
             }
             if self.config.report_focus {
-                terminal.enable_focus_reporting().await?;
+                terminal.enable_focus_reporting()?;
             }
             if self.config.bracketed_paste {
-                terminal.enable_bracketed_paste().await?;
+                terminal.enable_bracketed_paste()?;
             }
             if !self.cursor_visible {
-                terminal.hide_cursor().await?;
+                terminal.hide_cursor()?;
             }
         }
         Ok(())

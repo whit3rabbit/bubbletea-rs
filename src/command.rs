@@ -2,11 +2,11 @@
 //! Commands are asynchronous operations that can produce messages to update the model.
 
 use crate::event::{
-    next_timer_id, BatchCmdMsg, BatchMsgInternal, ClearScreenMsg, DisableBracketedPasteMsg,
-    DisableMouseMsg, DisableReportFocusMsg, EnableBracketedPasteMsg, EnableMouseAllMotionMsg,
-    EnableMouseCellMotionMsg, EnableReportFocusMsg, EnterAltScreenMsg, ExitAltScreenMsg,
-    HideCursorMsg, InterruptMsg, KillMsg, Msg, PrintMsg, PrintfMsg, QuitMsg, RequestWindowSizeMsg,
-    SequenceMsg, ShowCursorMsg, SuspendMsg,
+    next_timer_id, BatchCmdMsg, BatchMsgInternal, CancellationToken, ClearScreenMsg,
+    DisableBracketedPasteMsg, DisableMouseMsg, DisableReportFocusMsg, EnableBracketedPasteMsg,
+    EnableMouseAllMotionMsg, EnableMouseCellMotionMsg, EnableReportFocusMsg, EnterAltScreenMsg,
+    ExitAltScreenMsg, HideCursorMsg, InterruptMsg, KillMsg, Msg, PrintMsg, PrintfMsg, QuitMsg,
+    RequestWindowSizeMsg, SequenceMsg, ShowCursorMsg, SuspendMsg,
 };
 use std::future::Future;
 use std::pin::Pin;
@@ -15,7 +15,6 @@ use std::sync::OnceLock;
 use std::task::Poll;
 use std::time::Duration;
 use tokio::process::Command as TokioCommand;
-use tokio_util::sync::CancellationToken;
 
 /// A command represents an asynchronous operation that may produce a message.
 ///
@@ -27,28 +26,6 @@ use tokio_util::sync::CancellationToken;
 /// If the command produces a message, it will be sent back to the `Program`
 /// to be processed by the `update` method.
 pub type Cmd = Pin<Box<dyn Future<Output = Option<Msg>> + Send>>;
-
-/// A batch command that executes multiple commands concurrently.
-///
-/// This struct is used internally by the `batch` function to group multiple
-/// commands together for concurrent execution.
-#[allow(dead_code)]
-pub struct Batch {
-    commands: Vec<Cmd>,
-}
-
-#[allow(dead_code)]
-impl Batch {
-    /// Creates a new `Batch` from a vector of `Cmd`s.
-    pub(crate) fn new(commands: Vec<Cmd>) -> Self {
-        Self { commands }
-    }
-
-    /// Consumes the `Batch` and returns the inner vector of `Cmd`s.
-    pub(crate) fn into_commands(self) -> Vec<Cmd> {
-        self.commands
-    }
-}
 
 /// Global environment variables to be applied to external process commands.
 ///

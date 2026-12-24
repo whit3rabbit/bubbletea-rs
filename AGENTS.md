@@ -105,9 +105,8 @@ This repository configures the `tui-test` MCP server in `.mcp.json` using the `t
 
 ### Important Notes
 
-- Tokio is the only runtime (`async-std-runtime` is a no-op feature kept so existing manifests still resolve)
-- Mouse support, bracketed paste, and focus reporting are empty feature flags (always compiled in)
-- Logging to file is available with the `logging` feature
+- Tokio is the only runtime (minimal features, no `tokio/full` or `tokio/macros`)
+- `default = []`; logging to file is opt-in via the `logging` feature (`--features logging`)
 - Public API exports are re-exported in `src/lib.rs` (including `prelude`) - maintain consistency when modifying
 
 ###  Avoid memory issues like:

@@ -95,12 +95,12 @@ pub use command::{
     disable_mouse, disable_report_focus, enable_bracketed_paste, enable_mouse_all_motion,
     enable_mouse_cell_motion, enable_report_focus, enter_alt_screen, every, every_with_id,
     exec_process, exit_alt_screen, hide_cursor, interrupt, msg, perform, printf, println, quit,
-    sequence, set_window_title, show_cursor, suspend, tick, window_size, Batch, Cmd,
+    sequence, set_window_title, show_cursor, suspend, tick, window_size, Cmd,
 };
 pub use crossterm::event::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 pub use error::Error;
 pub use event::{
-    BatchMsgInternal, BlurMsg, CancelAllTimersMsg, CancelTimerMsg, ClearScreenMsg,
+    BlurMsg, CancelAllTimersMsg, CancelTimerMsg, CancellationToken, ClearScreenMsg,
     DisableBracketedPasteMsg, DisableMouseMsg, DisableReportFocusMsg, EnableBracketedPasteMsg,
     EnableMouseAllMotionMsg, EnableMouseCellMotionMsg, EnableReportFocusMsg, EnterAltScreenMsg,
     EventReceiver, EventSender, ExitAltScreenMsg, FocusMsg, HideCursorMsg, InterruptMsg, KeyMsg,
@@ -114,7 +114,7 @@ pub use input::{InputHandler, InputSource};
 pub use memory::{MemoryHealth, MemoryMonitor, MemorySnapshot};
 pub use model::Model;
 pub use program::{MouseMotion, Program, ProgramBuilder, ProgramConfig, ProgramHandle};
-pub use terminal::{DummyTerminal, Terminal, TerminalInterface};
+pub use terminal::{DummyTerminal, Terminal, TerminalFuture, TerminalInterface};
 
 #[cfg(feature = "logging")]
 pub use logging::log_to_file;
@@ -123,7 +123,7 @@ pub mod prelude {
     //! Convenient re-exports of the most commonly used types.
 
     pub use crate::{batch, cmd, msg, perform, quit, sequence, tick};
-    pub use crate::{Cmd, Error, Model, Msg, Program, ProgramHandle};
+    pub use crate::{CancellationToken, Cmd, Error, Model, Msg, Program, ProgramHandle};
     pub use crate::{KeyCode, KeyModifiers, MouseButton, MouseEventKind};
     pub use crate::{KeyMsg, KillMsg, MouseMsg, PasteMsg, QuitMsg, WindowSizeMsg};
 

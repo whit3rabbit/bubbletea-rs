@@ -20,8 +20,10 @@
 //!     eprintln!("Failed to initialize logging: {}", e);
 //! }
 //!
-//! // Now you can use standard log macros
+//! // Now you can use standard log macros (when the `logging` feature is enabled)
+//! #[cfg(feature = "logging")]
 //! log::info!("Application started");
+//! #[cfg(feature = "logging")]
 //! log::error!("Something went wrong");
 //! ```
 

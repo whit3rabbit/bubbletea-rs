@@ -6,7 +6,47 @@ use std::any::Any;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::OnceLock;
 use tokio::sync::mpsc;
-use tokio_util::sync::CancellationToken;
+
+/// A lightweight cancellation token for signalling graceful shutdown.
+///
+/// Cloning a `CancellationToken` shares the same underlying cancellation state.
+#[derive(Clone, Debug)]
+pub struct CancellationToken {
+    tx: tokio::sync::watch::Sender<bool>,
+}
+
+impl Default for CancellationToken {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl CancellationToken {
+    /// Creates a new, uncancelled token.
+    pub fn new() -> Self {
+        let (tx, _) = tokio::sync::watch::channel(false);
+        Self { tx }
+    }
+
+    /// Marks the token as cancelled and wakes all pending [`cancelled`](Self::cancelled) waiters.
+    pub fn cancel(&self) {
+        self.tx.send_replace(true);
+    }
+
+    /// Returns `true` if [`cancel`](Self::cancel) has been called.
+    pub fn is_cancelled(&self) -> bool {
+        *self.tx.borrow()
+    }
+
+    /// Waits until [`cancel`](Self::cancel) is called. Resolves immediately if already cancelled.
+    pub async fn cancelled(&self) {
+        if *self.tx.borrow() {
+            return;
+        }
+        let mut rx = self.tx.subscribe();
+        let _ = rx.wait_for(|&cancelled| cancelled).await;
+    }
+}
 
 /// A message represents any event that can trigger a model update.
 ///
@@ -493,6 +533,7 @@ pub struct BlurMsg;
 
 /// An internal message type used to batch multiple messages together.
 /// This is not exposed as a public API.
+#[doc(hidden)]
 #[derive(Debug)]
 pub struct BatchMsgInternal {
     /// Aggregated messages to dispatch as a single batch.
@@ -505,6 +546,7 @@ pub(crate) struct SequenceMsg(pub Vec<crate::Cmd>);
 
 /// A message containing commands to be executed concurrently.
 /// This enables non-blocking batch operations that spawn commands immediately.
+#[doc(hidden)]
 pub struct BatchCmdMsg(pub Vec<crate::Cmd>);
 
 /// A message to signal the terminal to enter the alternate screen buffer.
@@ -636,6 +678,7 @@ pub struct SetWindowTitleMsg(pub String);
 ///
 /// This is not exposed as a public API and should not be used directly
 /// by application code. Use the `every()` command function instead.
+#[doc(hidden)]
 pub struct EveryMsgInternal {
     /// Interval between timer ticks.
     pub duration: std::time::Duration,

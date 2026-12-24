@@ -19,6 +19,12 @@ All notable changes to this project will be documented in this file.
 - Reused a single pinned `tokio::time::Sleep` in the event loop instead of re-registering timers per message
 - Immediate commands use `std::future::ready` and fast-path via synchronous polling in `Program::run()` without spawning a Tokio task; empty `batch(vec![])` returns `None`
 - `command::tick()` and `command::exec_process()` accept `FnOnce` closures
+- Removed `async-trait`, `tokio-util`, `futures-core`, and `crossterm/event-stream` dependencies (eliminating `syn`, `quote`, `proc-macro2`, `unicode-ident`, and `futures-sink` from the dependency tree)
+- Added crate-owned `bubbletea_rs::CancellationToken` replacing `tokio_util::sync::CancellationToken`
+- `TerminalInterface` control methods are now synchronous; `render()`, `print_line()`, and `print_formatted()` return `TerminalFuture<'_>`
+- `InputHandler` now reads terminal events via `crossterm::event::poll`/`read` on `tokio::task::spawn_blocking`
+- `logging` is now an opt-in feature (`default = []`), and dead no-op features (`tokio-runtime`, `async-std-runtime`, `mouse-support`, `bracketed-paste`, `focus-reporting`, `testing`) were removed
+- Removed dead `Batch` struct and crate-root `BatchMsgInternal` re-export; marked internal event structs `#[doc(hidden)]`
 
 ### Fixed
 - `command::println()` and `command::printf()` now output via the terminal/custom writer and invalidate cached frames; `Program::println()` and `Program::printf()` honor `output_writer` and `without_renderer()`
