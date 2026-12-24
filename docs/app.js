@@ -39,21 +39,23 @@ function terminal(id, small = false) {
   if (small)
     rows = rows.slice(0, { textinputs: 5, table: 13, tabs: 9 }[id] || 7);
   const width = Math.max(
-    ...rows.map((row) => row.map((g) => g[0]).join("").length),
+    ...rows.map((row) =>
+      row.reduce((n, [s, , , cells]) => n + (cells ?? s.length), 0),
+    ),
   );
   const html = rows
     .map((row) =>
       row
-        .map(([s, fg, bg]) => {
+        .map(([s, fg, bg, cells]) => {
           if (["#585858", "#777777", "#808080"].includes(fg)) fg = "#adaaba";
-          return fg || bg
-            ? `<span style="${fg ? "color:" + fg + ";" : ""}${bg ? "background:" + bg : ""}">${esc(s)}</span>`
+          return fg || bg || cells
+            ? `<span style="${cells ? `display:inline-block;width:${cells}ch;text-align:center;` : ""}${fg ? "color:" + fg + ";" : ""}${bg ? "background:" + bg : ""}">${esc(s)}</span>`
             : esc(s);
         })
         .join(""),
     )
     .join("\n");
-  return `<div class="terminal"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><pre style="--size:${146 / width}cqw">${html}</pre></div>`;
+  return `<div class="terminal${id === "table-resize" ? " cell-grid" : ""}"><div class="dots" aria-hidden="true"><i></i><i></i><i></i></div><pre style="--size:${146 / width}cqw">${html}</pre></div>`;
 }
 const categories = [
   "All",

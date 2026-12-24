@@ -2733,7 +2733,36 @@ const examples = {
    [],
    [
     [
-     "A casual introduction. 你好世界!",
+     "A casual introduction. ",
+     "",
+     ""
+    ],
+    [
+     "你",
+     "",
+     "",
+     2
+    ],
+    [
+     "好",
+     "",
+     "",
+     2
+    ],
+    [
+     "世",
+     "",
+     "",
+     2
+    ],
+    [
+     "界",
+     "",
+     "",
+     2
+    ],
+    [
+     "!",
      "",
      ""
     ]
@@ -3497,7 +3526,18 @@ const examples = {
    ],
    [
     [
-     "  🍔 Ate tacos ",
+     "  ",
+     "",
+     ""
+    ],
+    [
+     "🍔",
+     "",
+     "",
+     1
+    ],
+    [
+     " Ate tacos ",
      "",
      ""
     ],
@@ -4866,9 +4906,34 @@ const examples = {
      ""
     ],
     [
-     "フシギダネ",
+     "フ",
      "#d0d0d0",
-     ""
+     "",
+     2
+    ],
+    [
+     "シ",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "ギ",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "ダ",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "ネ",
+     "#d0d0d0",
+     "",
+     2
     ],
     [
      " ┃ ",
@@ -4933,9 +4998,34 @@ const examples = {
      ""
     ],
     [
-     "フシギソウ",
+     "フ",
      "#8a8a8a",
-     ""
+     "",
+     2
+    ],
+    [
+     "シ",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "ギ",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "ソ",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "ウ",
+     "#8a8a8a",
+     "",
+     2
     ],
     [
      " ┃ ",
@@ -5000,9 +5090,34 @@ const examples = {
      ""
     ],
     [
-     "フシギバナ",
+     "フ",
      "#d0d0d0",
-     ""
+     "",
+     2
+    ],
+    [
+     "シ",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "ギ",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "バ",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "ナ",
+     "#d0d0d0",
+     "",
+     2
     ],
     [
      " ┃ ",
@@ -5057,9 +5172,28 @@ const examples = {
      ""
     ],
     [
-     "ヒトカゲ",
+     "ヒ",
      "#8a8a8a",
-     ""
+     "",
+     2
+    ],
+    [
+     "ト",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "カ",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "ゲ",
+     "#8a8a8a",
+     "",
+     2
     ],
     [
      "   ┃ ",
@@ -5114,9 +5248,28 @@ const examples = {
      ""
     ],
     [
-     "リザード",
+     "リ",
      "#d0d0d0",
-     ""
+     "",
+     2
+    ],
+    [
+     "ザ",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "ー",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "ド",
+     "#d0d0d0",
+     "",
+     2
     ],
     [
      "   ┃ ",
@@ -5181,9 +5334,34 @@ const examples = {
      ""
     ],
     [
-     "リザードン",
+     "リ",
      "#8a8a8a",
-     ""
+     "",
+     2
+    ],
+    [
+     "ザ",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "ー",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "ド",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "ン",
+     "#8a8a8a",
+     "",
+     2
     ],
     [
      " ┃ ",
@@ -5238,9 +5416,28 @@ const examples = {
      ""
     ],
     [
-     "ゼニガメ",
+     "ゼ",
      "#d0d0d0",
-     ""
+     "",
+     2
+    ],
+    [
+     "ニ",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "ガ",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "メ",
+     "#d0d0d0",
+     "",
+     2
     ],
     [
      "   ┃ ",
@@ -5295,9 +5492,28 @@ const examples = {
      ""
     ],
     [
-     "カメール",
+     "カ",
      "#8a8a8a",
-     ""
+     "",
+     2
+    ],
+    [
+     "メ",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "ー",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "ル",
+     "#8a8a8a",
+     "",
+     2
     ],
     [
      "   ┃ ",
@@ -5352,9 +5568,34 @@ const examples = {
      ""
     ],
     [
-     "カメックス",
+     "カ",
      "#d0d0d0",
-     ""
+     "",
+     2
+    ],
+    [
+     "メ",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "ッ",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "ク",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "ス",
+     "#d0d0d0",
+     "",
+     2
     ],
     [
      " ┃ ",
@@ -5409,9 +5650,34 @@ const examples = {
      ""
     ],
     [
-     "キャタピー",
+     "キ",
      "#8a8a8a",
-     ""
+     "",
+     2
+    ],
+    [
+     "ャ",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "タ",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "ピ",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "ー",
+     "#8a8a8a",
+     "",
+     2
     ],
     [
      " ┃ ",
@@ -5466,9 +5732,34 @@ const examples = {
      ""
     ],
     [
-     "トランセル",
+     "ト",
      "#d0d0d0",
-     ""
+     "",
+     2
+    ],
+    [
+     "ラ",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "ン",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "セ",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "ル",
+     "#d0d0d0",
+     "",
+     2
     ],
     [
      " ┃ ",
@@ -5533,9 +5824,34 @@ const examples = {
      ""
     ],
     [
-     "バタフリー",
+     "バ",
      "#8a8a8a",
-     ""
+     "",
+     2
+    ],
+    [
+     "タ",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "フ",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "リ",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "ー",
+     "#8a8a8a",
+     "",
+     2
     ],
     [
      " ┃ ",
@@ -5600,9 +5916,28 @@ const examples = {
      ""
     ],
     [
-     "ビードル",
+     "ビ",
      "#d0d0d0",
-     ""
+     "",
+     2
+    ],
+    [
+     "ー",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "ド",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "ル",
+     "#d0d0d0",
+     "",
+     2
     ],
     [
      "   ┃ ",
@@ -5667,9 +6002,28 @@ const examples = {
      ""
     ],
     [
-     "コクーン",
+     "コ",
      "#8a8a8a",
-     ""
+     "",
+     2
+    ],
+    [
+     "ク",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "ー",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "ン",
+     "#8a8a8a",
+     "",
+     2
     ],
     [
      "   ┃ ",
@@ -5734,9 +6088,28 @@ const examples = {
      ""
     ],
     [
-     "スピアー",
+     "ス",
      "#d0d0d0",
-     ""
+     "",
+     2
+    ],
+    [
+     "ピ",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "ア",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "ー",
+     "#d0d0d0",
+     "",
+     2
     ],
     [
      "   ┃ ",
@@ -5801,9 +6174,22 @@ const examples = {
      ""
     ],
     [
-     "ポッポ",
+     "ポ",
      "#8a8a8a",
-     ""
+     "",
+     2
+    ],
+    [
+     "ッ",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "ポ",
+     "#8a8a8a",
+     "",
+     2
     ],
     [
      "     ┃ ",
@@ -5868,9 +6254,28 @@ const examples = {
      ""
     ],
     [
-     "ピジョン",
+     "ピ",
      "#d0d0d0",
-     ""
+     "",
+     2
+    ],
+    [
+     "ジ",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "ョ",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "ン",
+     "#d0d0d0",
+     "",
+     2
     ],
     [
      "   ┃ ",
@@ -5935,9 +6340,34 @@ const examples = {
      ""
     ],
     [
-     "ピジョット",
+     "ピ",
      "#8a8a8a",
-     ""
+     "",
+     2
+    ],
+    [
+     "ジ",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "ョ",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "ッ",
+     "#8a8a8a",
+     "",
+     2
+    ],
+    [
+     "ト",
+     "#8a8a8a",
+     "",
+     2
     ],
     [
      " ┃ ",
@@ -5992,9 +6422,28 @@ const examples = {
      ""
     ],
     [
-     "コラッタ",
+     "コ",
      "#d0d0d0",
-     ""
+     "",
+     2
+    ],
+    [
+     "ラ",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "ッ",
+     "#d0d0d0",
+     "",
+     2
+    ],
+    [
+     "タ",
+     "#d0d0d0",
+     "",
+     2
     ],
     [
      "   ┃ ",
@@ -6027,7 +6476,7 @@ const examples = {
     ]
    ]
   ],
-  "source": "<span class=\"hljs-keyword\">use</span> std::collections::HashMap;\n\n<span class=\"hljs-keyword\">use</span> bubbletea_rs::{quit, Cmd, KeyMsg, Model, Msg, Program, WindowSizeMsg};\n<span class=\"hljs-keyword\">use</span> crossterm::event::{KeyCode, KeyModifiers};\n<span class=\"hljs-keyword\">use</span> lipgloss_extras::lipgloss::{thick_border, Color, Style};\n<span class=\"hljs-keyword\">use</span> lipgloss_extras::table::{Table, HEADER_ROW};\n\n<span class=\"hljs-meta\">#[derive(Debug)]</span>\n<span class=\"hljs-keyword\">struct</span> <span class=\"hljs-title class_\">AppModel</span> {\n    headers: <span class=\"hljs-type\">Vec</span>&lt;<span class=\"hljs-type\">String</span>&gt;,\n    rows: <span class=\"hljs-type\">Vec</span>&lt;<span class=\"hljs-type\">Vec</span>&lt;<span class=\"hljs-type\">String</span>&gt;&gt;,\n    type_colors: HashMap&lt;<span class=\"hljs-type\">String</span>, Color&gt;,\n    dim_type_colors: HashMap&lt;<span class=\"hljs-type\">String</span>, Color&gt;,\n    width: <span class=\"hljs-type\">i32</span>,\n    height: <span class=\"hljs-type\">i32</span>,\n    scroll_offset: <span class=\"hljs-type\">usize</span>,\n}\n\n<span class=\"hljs-keyword\">impl</span> <span class=\"hljs-title class_\">Model</span> <span class=\"hljs-keyword\">for</span> <span class=\"hljs-title class_\">AppModel</span> {\n    <span class=\"hljs-keyword\">fn</span> <span class=\"hljs-title function_\">init</span>() <span class=\"hljs-punctuation\">-&gt;</span> (<span class=\"hljs-keyword\">Self</span>, <span class=\"hljs-type\">Option</span>&lt;Cmd&gt;) {\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-keyword\">mut </span><span class=\"hljs-variable\">type_colors</span> = HashMap::<span class=\"hljs-title function_ invoke__\">new</span>();\n        type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Bug&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#D7FF87&quot;</span>));\n        type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Electric&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#FDFF90&quot;</span>));\n        type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Fire&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#FF7698&quot;</span>));\n        type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Flying&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#FF87D7&quot;</span>));\n        type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Grass&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#75FBAB&quot;</span>));\n        type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Ground&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#FF875F&quot;</span>));\n        type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Normal&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#929292&quot;</span>));\n        type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Poison&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#7D5AFC&quot;</span>));\n        type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Water&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#00E2C7&quot;</span>));\n\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-keyword\">mut </span><span class=\"hljs-variable\">dim_type_colors</span> = HashMap::<span class=\"hljs-title function_ invoke__\">new</span>();\n        dim_type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Bug&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#97AD64&quot;</span>));\n        dim_type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Electric&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#FCFF5F&quot;</span>));\n        dim_type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Fire&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#BA5F75&quot;</span>));\n        dim_type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Flying&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#C97AB2&quot;</span>));\n        dim_type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Grass&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#59B980&quot;</span>));\n        dim_type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Ground&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#C77252&quot;</span>));\n        dim_type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Normal&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#727272&quot;</span>));\n        dim_type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Poison&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#634BD0&quot;</span>));\n        dim_type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Water&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#439F8E&quot;</span>));\n\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">headers</span> = <span class=\"hljs-built_in\">vec!</span>[\n            <span class=\"hljs-string\">&quot;#&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            <span class=\"hljs-string\">&quot;NAME&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            <span class=\"hljs-string\">&quot;TYPE 1&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            <span class=\"hljs-string\">&quot;TYPE 2&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            <span class=\"hljs-string\">&quot;JAPANESE&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            <span class=\"hljs-string\">&quot;OFFICIAL ROM.&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n        ];\n\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">rows</span> = <span class=\"hljs-built_in\">vec!</span>[\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;1&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Bulbasaur&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Grass&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Poison&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;フシギダネ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Bulbasaur&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;2&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Ivysaur&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Grass&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Poison&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;フシギソウ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Ivysaur&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;3&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Venusaur&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Grass&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Poison&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;フシギバナ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Venusaur&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;4&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Charmander&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Fire&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;ヒトカゲ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Hitokage&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;5&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Charmeleon&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Fire&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;リザード&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Lizardo&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;6&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Charizard&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Fire&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Flying&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;リザードン&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Lizardon&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;7&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Squirtle&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Water&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;ゼニガメ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Zenigame&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;8&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Wartortle&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Water&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;カメール&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Kameil&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;9&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Blastoise&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Water&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;カメックス&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Kamex&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;10&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Caterpie&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Bug&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;キャタピー&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Caterpie&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;11&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Metapod&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Bug&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;トランセル&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Trancell&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;12&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Butterfree&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Bug&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Flying&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;バタフリー&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Butterfree&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;13&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Weedle&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Bug&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Poison&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;ビードル&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Beedle&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;14&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Kakuna&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Bug&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Poison&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;コクーン&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Cocoon&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;15&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Beedrill&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Bug&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Poison&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;スピアー&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Spear&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;16&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Pidgey&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Normal&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Flying&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;ポッポ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Poppo&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;17&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Pidgeotto&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Normal&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Flying&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;ピジョン&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Pigeon&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;18&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Pidgeot&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Normal&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Flying&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;ピジョット&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Pigeot&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;19&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Rattata&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Normal&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;コラッタ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Koratta&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;20&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Raticate&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Normal&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;ラッタ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Ratta&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;21&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Spearow&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Normal&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Flying&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;オニスズメ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Onisuzume&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;22&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Fearow&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Normal&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Flying&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;オニドリル&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Onidrill&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;23&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Ekans&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Poison&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;アーボ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Arbo&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;24&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Arbok&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Poison&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;アーボック&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Arbok&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;25&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Pikachu&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Electric&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;ピカチュウ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Pikachu&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;26&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Raichu&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Electric&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;ライチュウ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Raichu&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;27&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Sandshrew&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Ground&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;サンド&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Sand&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;28&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Sandslash&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Ground&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;サンドパン&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Sandpan&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n        ];\n\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">model</span> = AppModel {\n            headers,\n            rows,\n            type_colors,\n            dim_type_colors,\n            width: <span class=\"hljs-number\">80</span>,  <span class=\"hljs-comment\">// Default width</span>\n            height: <span class=\"hljs-number\">24</span>, <span class=\"hljs-comment\">// Default height</span>\n            scroll_offset: <span class=\"hljs-number\">0</span>,\n        };\n\n        (model, <span class=\"hljs-literal\">None</span>)\n    }\n\n    <span class=\"hljs-keyword\">fn</span> <span class=\"hljs-title function_\">update</span>(&amp;<span class=\"hljs-keyword\">mut</span> <span class=\"hljs-keyword\">self</span>, msg: Msg) <span class=\"hljs-punctuation\">-&gt;</span> <span class=\"hljs-type\">Option</span>&lt;Cmd&gt; {\n        <span class=\"hljs-keyword\">if</span> <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">Some</span>(key_msg) = msg.downcast_ref::&lt;KeyMsg&gt;() {\n            <span class=\"hljs-keyword\">match</span> key_msg.key {\n                KeyCode::<span class=\"hljs-title function_ invoke__\">Char</span>(<span class=\"hljs-string\">&#x27;q&#x27;</span>) | KeyCode::Esc =&gt; <span class=\"hljs-keyword\">return</span> <span class=\"hljs-title function_ invoke__\">Some</span>(<span class=\"hljs-title function_ invoke__\">quit</span>()),\n                KeyCode::<span class=\"hljs-title function_ invoke__\">Char</span>(<span class=\"hljs-string\">&#x27;c&#x27;</span>) <span class=\"hljs-keyword\">if</span> key_msg.modifiers.<span class=\"hljs-title function_ invoke__\">contains</span>(KeyModifiers::CONTROL) =&gt; {\n                    <span class=\"hljs-keyword\">return</span> <span class=\"hljs-title function_ invoke__\">Some</span>(<span class=\"hljs-title function_ invoke__\">quit</span>())\n                }\n                KeyCode::Up | KeyCode::<span class=\"hljs-title function_ invoke__\">Char</span>(<span class=\"hljs-string\">&#x27;k&#x27;</span>) =&gt; {\n                    <span class=\"hljs-keyword\">if</span> <span class=\"hljs-keyword\">self</span>.scroll_offset &gt; <span class=\"hljs-number\">0</span> {\n                        <span class=\"hljs-keyword\">self</span>.scroll_offset -= <span class=\"hljs-number\">1</span>;\n                    }\n                }\n                KeyCode::Down | KeyCode::<span class=\"hljs-title function_ invoke__\">Char</span>(<span class=\"hljs-string\">&#x27;j&#x27;</span>) =&gt; {\n                    <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">available_height</span> = (<span class=\"hljs-keyword\">self</span>.height - <span class=\"hljs-number\">4</span>).<span class=\"hljs-title function_ invoke__\">max</span>(<span class=\"hljs-number\">3</span>) <span class=\"hljs-keyword\">as</span> <span class=\"hljs-type\">usize</span>;\n                    <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">max_visible_rows</span> = available_height.<span class=\"hljs-title function_ invoke__\">saturating_sub</span>(<span class=\"hljs-number\">1</span>);\n                    <span class=\"hljs-keyword\">if</span> <span class=\"hljs-keyword\">self</span>.scroll_offset + max_visible_rows &lt; <span class=\"hljs-keyword\">self</span>.rows.<span class=\"hljs-title function_ invoke__\">len</span>() {\n                        <span class=\"hljs-keyword\">self</span>.scroll_offset += <span class=\"hljs-number\">1</span>;\n                    }\n                }\n                KeyCode::Home =&gt; {\n                    <span class=\"hljs-keyword\">self</span>.scroll_offset = <span class=\"hljs-number\">0</span>;\n                }\n                KeyCode::End =&gt; {\n                    <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">available_height</span> = (<span class=\"hljs-keyword\">self</span>.height - <span class=\"hljs-number\">4</span>).<span class=\"hljs-title function_ invoke__\">max</span>(<span class=\"hljs-number\">3</span>) <span class=\"hljs-keyword\">as</span> <span class=\"hljs-type\">usize</span>;\n                    <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">max_visible_rows</span> = available_height.<span class=\"hljs-title function_ invoke__\">saturating_sub</span>(<span class=\"hljs-number\">1</span>);\n                    <span class=\"hljs-keyword\">self</span>.scroll_offset = <span class=\"hljs-keyword\">self</span>.rows.<span class=\"hljs-title function_ invoke__\">len</span>().<span class=\"hljs-title function_ invoke__\">saturating_sub</span>(max_visible_rows);\n                }\n                _ =&gt; {}\n            }\n        }\n\n        <span class=\"hljs-keyword\">if</span> <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">Some</span>(size_msg) = msg.downcast_ref::&lt;WindowSizeMsg&gt;() {\n            <span class=\"hljs-keyword\">self</span>.width = size_msg.width <span class=\"hljs-keyword\">as</span> <span class=\"hljs-type\">i32</span>;\n            <span class=\"hljs-keyword\">self</span>.height = size_msg.height <span class=\"hljs-keyword\">as</span> <span class=\"hljs-type\">i32</span>;\n        }\n\n        <span class=\"hljs-literal\">None</span>\n    }\n\n    <span class=\"hljs-keyword\">fn</span> <span class=\"hljs-title function_\">view</span>(&amp;<span class=\"hljs-keyword\">self</span>) <span class=\"hljs-punctuation\">-&gt;</span> <span class=\"hljs-type\">String</span> {\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">base_style</span> = Style::<span class=\"hljs-title function_ invoke__\">new</span>().<span class=\"hljs-title function_ invoke__\">padding</span>(<span class=\"hljs-number\">0</span>, <span class=\"hljs-number\">1</span>, <span class=\"hljs-number\">0</span>, <span class=\"hljs-number\">1</span>);\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">header_style</span> = base_style.<span class=\"hljs-title function_ invoke__\">clone</span>().<span class=\"hljs-title function_ invoke__\">foreground</span>(Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;252&quot;</span>)).<span class=\"hljs-title function_ invoke__\">bold</span>(<span class=\"hljs-literal\">true</span>);\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">selected_style</span> = base_style\n            .<span class=\"hljs-title function_ invoke__\">clone</span>()\n            .<span class=\"hljs-title function_ invoke__\">foreground</span>(Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#01BE85&quot;</span>))\n            .<span class=\"hljs-title function_ invoke__\">background</span>(Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#00432F&quot;</span>));\n\n        <span class=\"hljs-comment\">// Calculate how many rows can fit in the terminal</span>\n        <span class=\"hljs-comment\">// Account for header, borders, and some padding</span>\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">available_height</span> = (<span class=\"hljs-keyword\">self</span>.height - <span class=\"hljs-number\">4</span>).<span class=\"hljs-title function_ invoke__\">max</span>(<span class=\"hljs-number\">3</span>) <span class=\"hljs-keyword\">as</span> <span class=\"hljs-type\">usize</span>; <span class=\"hljs-comment\">// Reserve space for borders</span>\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">max_visible_rows</span> = available_height.<span class=\"hljs-title function_ invoke__\">saturating_sub</span>(<span class=\"hljs-number\">1</span>); <span class=\"hljs-comment\">// Reserve space for header</span>\n\n        <span class=\"hljs-comment\">// Determine which rows to show based on scroll offset</span>\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">visible_rows</span>: <span class=\"hljs-type\">Vec</span>&lt;<span class=\"hljs-type\">Vec</span>&lt;<span class=\"hljs-type\">String</span>&gt;&gt; = <span class=\"hljs-keyword\">if</span> <span class=\"hljs-keyword\">self</span>.rows.<span class=\"hljs-title function_ invoke__\">len</span>() &lt;= max_visible_rows {\n            <span class=\"hljs-comment\">// All rows fit, show everything</span>\n            <span class=\"hljs-keyword\">self</span>.rows.<span class=\"hljs-title function_ invoke__\">clone</span>()\n        } <span class=\"hljs-keyword\">else</span> {\n            <span class=\"hljs-comment\">// Need to scroll, show rows based on scroll offset</span>\n            <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">start_idx</span> = <span class=\"hljs-keyword\">self</span>.scroll_offset;\n            <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">end_idx</span> = (start_idx + max_visible_rows).<span class=\"hljs-title function_ invoke__\">min</span>(<span class=\"hljs-keyword\">self</span>.rows.<span class=\"hljs-title function_ invoke__\">len</span>());\n            <span class=\"hljs-keyword\">self</span>.rows[start_idx..end_idx].<span class=\"hljs-title function_ invoke__\">to_vec</span>()\n        };\n\n        <span class=\"hljs-comment\">// Build table with styling</span>\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-keyword\">mut </span><span class=\"hljs-variable\">table</span> = Table::<span class=\"hljs-title function_ invoke__\">new</span>()\n            .<span class=\"hljs-title function_ invoke__\">headers</span>(<span class=\"hljs-keyword\">self</span>.headers.<span class=\"hljs-title function_ invoke__\">iter</span>().<span class=\"hljs-title function_ invoke__\">map</span>(|s| s.<span class=\"hljs-title function_ invoke__\">as_str</span>()).collect::&lt;<span class=\"hljs-type\">Vec</span>&lt;_&gt;&gt;())\n            .<span class=\"hljs-title function_ invoke__\">rows</span>(\n                visible_rows\n                    .<span class=\"hljs-title function_ invoke__\">iter</span>()\n                    .<span class=\"hljs-title function_ invoke__\">map</span>(|row| row.<span class=\"hljs-title function_ invoke__\">iter</span>().<span class=\"hljs-title function_ invoke__\">map</span>(|s| s.<span class=\"hljs-title function_ invoke__\">as_str</span>()).collect::&lt;<span class=\"hljs-type\">Vec</span>&lt;_&gt;&gt;())\n                    .collect::&lt;<span class=\"hljs-type\">Vec</span>&lt;_&gt;&gt;(),\n            )\n            .<span class=\"hljs-title function_ invoke__\">border</span>(<span class=\"hljs-title function_ invoke__\">thick_border</span>())\n            .<span class=\"hljs-title function_ invoke__\">width</span>(<span class=\"hljs-keyword\">self</span>.width)\n            .<span class=\"hljs-title function_ invoke__\">style_func_boxed</span>({\n                <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">rows</span> = visible_rows.<span class=\"hljs-title function_ invoke__\">clone</span>();\n                <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">type_colors</span> = <span class=\"hljs-keyword\">self</span>.type_colors.<span class=\"hljs-title function_ invoke__\">clone</span>();\n                <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">dim_type_colors</span> = <span class=\"hljs-keyword\">self</span>.dim_type_colors.<span class=\"hljs-title function_ invoke__\">clone</span>();\n\n                <span class=\"hljs-type\">Box</span>::<span class=\"hljs-title function_ invoke__\">new</span>(<span class=\"hljs-keyword\">move</span> |row, col| {\n                    <span class=\"hljs-keyword\">if</span> row == HEADER_ROW {\n                        <span class=\"hljs-keyword\">return</span> header_style.<span class=\"hljs-title function_ invoke__\">clone</span>();\n                    }\n\n                    <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">row_index</span> = row <span class=\"hljs-keyword\">as</span> <span class=\"hljs-type\">usize</span>;\n                    <span class=\"hljs-keyword\">if</span> row_index &gt;= rows.<span class=\"hljs-title function_ invoke__\">len</span>() {\n                        <span class=\"hljs-keyword\">return</span> base_style.<span class=\"hljs-title function_ invoke__\">clone</span>();\n                    }\n\n                    <span class=\"hljs-comment\">// Check if this is Pikachu</span>\n                    <span class=\"hljs-keyword\">if</span> rows[row_index][<span class=\"hljs-number\">1</span>] == <span class=\"hljs-string\">&quot;Pikachu&quot;</span> {\n                        <span class=\"hljs-keyword\">return</span> selected_style.<span class=\"hljs-title function_ invoke__\">clone</span>();\n                    }\n\n                    <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">even</span> = (row + <span class=\"hljs-number\">1</span>) % <span class=\"hljs-number\">2</span> == <span class=\"hljs-number\">0</span>;\n\n                    <span class=\"hljs-comment\">// Handle type columns (TYPE 1 and TYPE 2)</span>\n                    <span class=\"hljs-keyword\">if</span> col == <span class=\"hljs-number\">2</span> || col == <span class=\"hljs-number\">3</span> {\n                        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">col_index</span> = col <span class=\"hljs-keyword\">as</span> <span class=\"hljs-type\">usize</span>;\n                        <span class=\"hljs-keyword\">if</span> col_index &lt; rows[row_index].<span class=\"hljs-title function_ invoke__\">len</span>() {\n                            <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">type_name</span> = &amp;rows[row_index][col_index];\n                            <span class=\"hljs-keyword\">if</span> !type_name.<span class=\"hljs-title function_ invoke__\">is_empty</span>() {\n                                <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">colors</span> = <span class=\"hljs-keyword\">if</span> even { &amp;dim_type_colors } <span class=\"hljs-keyword\">else</span> { &amp;type_colors };\n                                <span class=\"hljs-keyword\">if</span> <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">Some</span>(color) = colors.<span class=\"hljs-title function_ invoke__\">get</span>(type_name) {\n                                    <span class=\"hljs-keyword\">return</span> base_style.<span class=\"hljs-title function_ invoke__\">clone</span>().<span class=\"hljs-title function_ invoke__\">foreground</span>(color.<span class=\"hljs-title function_ invoke__\">clone</span>());\n                                }\n                            }\n                        }\n                    }\n\n                    <span class=\"hljs-comment\">// Regular row coloring</span>\n                    <span class=\"hljs-keyword\">if</span> even {\n                        base_style.<span class=\"hljs-title function_ invoke__\">clone</span>().<span class=\"hljs-title function_ invoke__\">foreground</span>(Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;245&quot;</span>))\n                    } <span class=\"hljs-keyword\">else</span> {\n                        base_style.<span class=\"hljs-title function_ invoke__\">clone</span>().<span class=\"hljs-title function_ invoke__\">foreground</span>(Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;252&quot;</span>))\n                    }\n                })\n            });\n\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">table_output</span> = table.<span class=\"hljs-title function_ invoke__\">render</span>();\n\n        <span class=\"hljs-comment\">// Add navigation help and scroll indicator</span>\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">total_rows</span> = <span class=\"hljs-keyword\">self</span>.rows.<span class=\"hljs-title function_ invoke__\">len</span>();\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">showing_start</span> = <span class=\"hljs-keyword\">self</span>.scroll_offset + <span class=\"hljs-number\">1</span>;\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">showing_end</span> = (<span class=\"hljs-keyword\">self</span>.scroll_offset + visible_rows.<span class=\"hljs-title function_ invoke__\">len</span>()).<span class=\"hljs-title function_ invoke__\">min</span>(total_rows);\n\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">help_text</span> = <span class=\"hljs-keyword\">if</span> total_rows &gt; max_visible_rows {\n            <span class=\"hljs-built_in\">format!</span>(\n                <span class=\"hljs-string\">&quot;Showing rows {}-{} of {} | ↑/k: up, ↓/j: down, Home: top, End: bottom, q: quit&quot;</span>,\n                showing_start, showing_end, total_rows\n            )\n        } <span class=\"hljs-keyword\">else</span> {\n            <span class=\"hljs-string\">&quot;All rows visible | q: quit&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>()\n        };\n\n        <span class=\"hljs-built_in\">format!</span>(<span class=\"hljs-string\">&quot;{}\\n{}&quot;</span>, table_output, help_text)\n    }\n}\n\n<span class=\"hljs-meta\">#[tokio::main]</span>\n<span class=\"hljs-keyword\">async</span> <span class=\"hljs-keyword\">fn</span> <span class=\"hljs-title function_\">main</span>() <span class=\"hljs-punctuation\">-&gt;</span> <span class=\"hljs-type\">Result</span>&lt;(), <span class=\"hljs-type\">Box</span>&lt;<span class=\"hljs-keyword\">dyn</span> std::error::Error&gt;&gt; {\n    <span class=\"hljs-comment\">// Create and run the program</span>\n    <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">program</span> = Program::&lt;AppModel&gt;::<span class=\"hljs-title function_ invoke__\">builder</span>()\n        .<span class=\"hljs-title function_ invoke__\">alt_screen</span>(<span class=\"hljs-literal\">true</span>) <span class=\"hljs-comment\">// Use alternate screen for cleaner display</span>\n        .<span class=\"hljs-title function_ invoke__\">signal_handler</span>(<span class=\"hljs-literal\">true</span>) <span class=\"hljs-comment\">// Enable Ctrl+C handling</span>\n        .<span class=\"hljs-title function_ invoke__\">build</span>()?;\n\n    <span class=\"hljs-comment\">// Run the program and handle errors</span>\n    <span class=\"hljs-keyword\">if</span> <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">Err</span>(err) = program.<span class=\"hljs-title function_ invoke__\">run</span>().<span class=\"hljs-keyword\">await</span> {\n        <span class=\"hljs-keyword\">match</span> err {\n            bubbletea_rs::Error::Interrupted =&gt; {\n                std::process::<span class=\"hljs-title function_ invoke__\">exit</span>(<span class=\"hljs-number\">130</span>);\n            }\n            bubbletea_rs::Error::ProgramKilled =&gt; {\n                std::process::<span class=\"hljs-title function_ invoke__\">exit</span>(<span class=\"hljs-number\">1</span>);\n            }\n            _ =&gt; {\n                <span class=\"hljs-built_in\">eprintln!</span>(<span class=\"hljs-string\">&quot;Error: {}&quot;</span>, err);\n                std::process::<span class=\"hljs-title function_ invoke__\">exit</span>(<span class=\"hljs-number\">1</span>);\n            }\n        }\n    }\n\n    <span class=\"hljs-title function_ invoke__\">Ok</span>(())\n}\n"
+  "source": "<span class=\"hljs-keyword\">use</span> std::collections::HashMap;\n\n<span class=\"hljs-keyword\">use</span> bubbletea_rs::{quit, Cmd, KeyMsg, Model, Msg, Program, WindowSizeMsg};\n<span class=\"hljs-keyword\">use</span> crossterm::event::{KeyCode, KeyModifiers};\n<span class=\"hljs-keyword\">use</span> lipgloss_extras::lipgloss::{thick_border, width, Color, Style};\n<span class=\"hljs-keyword\">use</span> lipgloss_extras::table::{Table, HEADER_ROW};\n\n<span class=\"hljs-meta\">#[derive(Debug)]</span>\n<span class=\"hljs-keyword\">struct</span> <span class=\"hljs-title class_\">AppModel</span> {\n    headers: <span class=\"hljs-type\">Vec</span>&lt;<span class=\"hljs-type\">String</span>&gt;,\n    rows: <span class=\"hljs-type\">Vec</span>&lt;<span class=\"hljs-type\">Vec</span>&lt;<span class=\"hljs-type\">String</span>&gt;&gt;,\n    type_colors: HashMap&lt;<span class=\"hljs-type\">String</span>, Color&gt;,\n    dim_type_colors: HashMap&lt;<span class=\"hljs-type\">String</span>, Color&gt;,\n    width: <span class=\"hljs-type\">i32</span>,\n    height: <span class=\"hljs-type\">i32</span>,\n    scroll_offset: <span class=\"hljs-type\">usize</span>,\n}\n\n<span class=\"hljs-keyword\">impl</span> <span class=\"hljs-title class_\">AppModel</span> {\n    <span class=\"hljs-keyword\">fn</span> <span class=\"hljs-title function_\">page_size</span>(&amp;<span class=\"hljs-keyword\">self</span>) <span class=\"hljs-punctuation\">-&gt;</span> <span class=\"hljs-type\">usize</span> {\n        <span class=\"hljs-comment\">// Reserve four lines for the frame and header, plus one for help.</span>\n        (<span class=\"hljs-keyword\">self</span>.height - <span class=\"hljs-number\">5</span>).<span class=\"hljs-title function_ invoke__\">max</span>(<span class=\"hljs-number\">1</span>) <span class=\"hljs-keyword\">as</span> <span class=\"hljs-type\">usize</span>\n    }\n\n    <span class=\"hljs-keyword\">fn</span> <span class=\"hljs-title function_\">layout</span>(&amp;<span class=\"hljs-keyword\">self</span>) <span class=\"hljs-punctuation\">-&gt;</span> (<span class=\"hljs-type\">usize</span>, <span class=\"hljs-type\">i32</span>) {\n        <span class=\"hljs-comment\">// Keep a record on one line so scrolling counts records, even with</span>\n        <span class=\"hljs-comment\">// double-width names. Remove padding before dropping trailing columns.</span>\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-keyword\">mut </span><span class=\"hljs-variable\">required</span> = <span class=\"hljs-number\">1</span>;\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-keyword\">mut </span><span class=\"hljs-variable\">columns</span> = <span class=\"hljs-number\">0</span>;\n        <span class=\"hljs-keyword\">for</span> (j, header) <span class=\"hljs-keyword\">in</span> <span class=\"hljs-keyword\">self</span>.headers.<span class=\"hljs-title function_ invoke__\">iter</span>().<span class=\"hljs-title function_ invoke__\">enumerate</span>() {\n            <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">widest</span> = <span class=\"hljs-keyword\">self</span>\n                .rows\n                .<span class=\"hljs-title function_ invoke__\">iter</span>()\n                .<span class=\"hljs-title function_ invoke__\">map</span>(|row| <span class=\"hljs-title function_ invoke__\">width</span>(&amp;row[j]))\n                .<span class=\"hljs-title function_ invoke__\">max</span>()\n                .<span class=\"hljs-title function_ invoke__\">unwrap_or</span>(<span class=\"hljs-number\">0</span>);\n            <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">next</span> = required + widest.<span class=\"hljs-title function_ invoke__\">max</span>(<span class=\"hljs-title function_ invoke__\">width</span>(header)) + <span class=\"hljs-number\">1</span>;\n            <span class=\"hljs-keyword\">if</span> next &gt; <span class=\"hljs-keyword\">self</span>.width <span class=\"hljs-keyword\">as</span> <span class=\"hljs-type\">usize</span> {\n                <span class=\"hljs-keyword\">break</span>;\n            }\n            required = next;\n            columns += <span class=\"hljs-number\">1</span>;\n        }\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">padding</span> = <span class=\"hljs-type\">i32</span>::<span class=\"hljs-title function_ invoke__\">from</span>(required + columns * <span class=\"hljs-number\">2</span> &lt;= <span class=\"hljs-keyword\">self</span>.width <span class=\"hljs-keyword\">as</span> <span class=\"hljs-type\">usize</span>);\n        (columns, padding)\n    }\n}\n\n<span class=\"hljs-keyword\">impl</span> <span class=\"hljs-title class_\">Model</span> <span class=\"hljs-keyword\">for</span> <span class=\"hljs-title class_\">AppModel</span> {\n    <span class=\"hljs-keyword\">fn</span> <span class=\"hljs-title function_\">init</span>() <span class=\"hljs-punctuation\">-&gt;</span> (<span class=\"hljs-keyword\">Self</span>, <span class=\"hljs-type\">Option</span>&lt;Cmd&gt;) {\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-keyword\">mut </span><span class=\"hljs-variable\">type_colors</span> = HashMap::<span class=\"hljs-title function_ invoke__\">new</span>();\n        type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Bug&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#D7FF87&quot;</span>));\n        type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Electric&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#FDFF90&quot;</span>));\n        type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Fire&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#FF7698&quot;</span>));\n        type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Flying&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#FF87D7&quot;</span>));\n        type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Grass&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#75FBAB&quot;</span>));\n        type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Ground&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#FF875F&quot;</span>));\n        type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Normal&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#929292&quot;</span>));\n        type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Poison&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#7D5AFC&quot;</span>));\n        type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Water&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#00E2C7&quot;</span>));\n\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-keyword\">mut </span><span class=\"hljs-variable\">dim_type_colors</span> = HashMap::<span class=\"hljs-title function_ invoke__\">new</span>();\n        dim_type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Bug&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#97AD64&quot;</span>));\n        dim_type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Electric&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#FCFF5F&quot;</span>));\n        dim_type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Fire&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#BA5F75&quot;</span>));\n        dim_type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Flying&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#C97AB2&quot;</span>));\n        dim_type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Grass&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#59B980&quot;</span>));\n        dim_type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Ground&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#C77252&quot;</span>));\n        dim_type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Normal&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#727272&quot;</span>));\n        dim_type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Poison&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#634BD0&quot;</span>));\n        dim_type_colors.<span class=\"hljs-title function_ invoke__\">insert</span>(<span class=\"hljs-string\">&quot;Water&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(), Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#439F8E&quot;</span>));\n\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">headers</span> = <span class=\"hljs-built_in\">vec!</span>[\n            <span class=\"hljs-string\">&quot;#&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            <span class=\"hljs-string\">&quot;NAME&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            <span class=\"hljs-string\">&quot;TYPE 1&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            <span class=\"hljs-string\">&quot;TYPE 2&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            <span class=\"hljs-string\">&quot;JAPANESE&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            <span class=\"hljs-string\">&quot;OFFICIAL ROM.&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n        ];\n\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">rows</span> = <span class=\"hljs-built_in\">vec!</span>[\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;1&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Bulbasaur&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Grass&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Poison&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;フシギダネ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Bulbasaur&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;2&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Ivysaur&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Grass&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Poison&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;フシギソウ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Ivysaur&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;3&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Venusaur&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Grass&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Poison&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;フシギバナ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Venusaur&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;4&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Charmander&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Fire&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;ヒトカゲ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Hitokage&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;5&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Charmeleon&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Fire&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;リザード&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Lizardo&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;6&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Charizard&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Fire&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Flying&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;リザードン&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Lizardon&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;7&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Squirtle&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Water&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;ゼニガメ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Zenigame&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;8&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Wartortle&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Water&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;カメール&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Kameil&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;9&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Blastoise&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Water&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;カメックス&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Kamex&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;10&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Caterpie&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Bug&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;キャタピー&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Caterpie&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;11&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Metapod&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Bug&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;トランセル&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Trancell&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;12&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Butterfree&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Bug&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Flying&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;バタフリー&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Butterfree&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;13&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Weedle&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Bug&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Poison&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;ビードル&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Beedle&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;14&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Kakuna&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Bug&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Poison&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;コクーン&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Cocoon&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;15&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Beedrill&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Bug&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Poison&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;スピアー&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Spear&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;16&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Pidgey&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Normal&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Flying&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;ポッポ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Poppo&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;17&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Pidgeotto&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Normal&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Flying&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;ピジョン&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Pigeon&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;18&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Pidgeot&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Normal&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Flying&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;ピジョット&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Pigeot&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;19&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Rattata&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Normal&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;コラッタ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Koratta&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;20&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Raticate&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Normal&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;ラッタ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Ratta&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;21&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Spearow&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Normal&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Flying&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;オニスズメ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Onisuzume&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;22&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Fearow&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Normal&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Flying&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;オニドリル&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Onidrill&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;23&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Ekans&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Poison&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;アーボ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Arbo&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;24&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Arbok&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Poison&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;アーボック&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Arbok&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;25&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Pikachu&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Electric&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;ピカチュウ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Pikachu&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;26&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Raichu&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Electric&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;ライチュウ&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Raichu&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;27&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Sandshrew&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Ground&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;サンド&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Sand&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n            <span class=\"hljs-built_in\">vec!</span>[\n                <span class=\"hljs-string\">&quot;28&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Sandslash&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Ground&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;サンドパン&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n                <span class=\"hljs-string\">&quot;Sandpan&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>(),\n            ],\n        ];\n\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">model</span> = AppModel {\n            headers,\n            rows,\n            type_colors,\n            dim_type_colors,\n            width: <span class=\"hljs-number\">80</span>,  <span class=\"hljs-comment\">// Default width</span>\n            height: <span class=\"hljs-number\">24</span>, <span class=\"hljs-comment\">// Default height</span>\n            scroll_offset: <span class=\"hljs-number\">0</span>,\n        };\n\n        (model, <span class=\"hljs-literal\">None</span>)\n    }\n\n    <span class=\"hljs-keyword\">fn</span> <span class=\"hljs-title function_\">update</span>(&amp;<span class=\"hljs-keyword\">mut</span> <span class=\"hljs-keyword\">self</span>, msg: Msg) <span class=\"hljs-punctuation\">-&gt;</span> <span class=\"hljs-type\">Option</span>&lt;Cmd&gt; {\n        <span class=\"hljs-keyword\">if</span> <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">Some</span>(key_msg) = msg.downcast_ref::&lt;KeyMsg&gt;() {\n            <span class=\"hljs-keyword\">match</span> key_msg.key {\n                KeyCode::<span class=\"hljs-title function_ invoke__\">Char</span>(<span class=\"hljs-string\">&#x27;q&#x27;</span>) | KeyCode::Esc =&gt; <span class=\"hljs-keyword\">return</span> <span class=\"hljs-title function_ invoke__\">Some</span>(<span class=\"hljs-title function_ invoke__\">quit</span>()),\n                KeyCode::<span class=\"hljs-title function_ invoke__\">Char</span>(<span class=\"hljs-string\">&#x27;c&#x27;</span>) <span class=\"hljs-keyword\">if</span> key_msg.modifiers.<span class=\"hljs-title function_ invoke__\">contains</span>(KeyModifiers::CONTROL) =&gt; {\n                    <span class=\"hljs-keyword\">return</span> <span class=\"hljs-title function_ invoke__\">Some</span>(<span class=\"hljs-title function_ invoke__\">quit</span>())\n                }\n                KeyCode::Up | KeyCode::<span class=\"hljs-title function_ invoke__\">Char</span>(<span class=\"hljs-string\">&#x27;k&#x27;</span>) =&gt; {\n                    <span class=\"hljs-keyword\">if</span> <span class=\"hljs-keyword\">self</span>.scroll_offset &gt; <span class=\"hljs-number\">0</span> {\n                        <span class=\"hljs-keyword\">self</span>.scroll_offset -= <span class=\"hljs-number\">1</span>;\n                    }\n                }\n                KeyCode::Down | KeyCode::<span class=\"hljs-title function_ invoke__\">Char</span>(<span class=\"hljs-string\">&#x27;j&#x27;</span>) =&gt; {\n                    <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">max_visible_rows</span> = <span class=\"hljs-keyword\">self</span>.<span class=\"hljs-title function_ invoke__\">page_size</span>();\n                    <span class=\"hljs-keyword\">if</span> <span class=\"hljs-keyword\">self</span>.scroll_offset + max_visible_rows &lt; <span class=\"hljs-keyword\">self</span>.rows.<span class=\"hljs-title function_ invoke__\">len</span>() {\n                        <span class=\"hljs-keyword\">self</span>.scroll_offset += <span class=\"hljs-number\">1</span>;\n                    }\n                }\n                KeyCode::Home =&gt; {\n                    <span class=\"hljs-keyword\">self</span>.scroll_offset = <span class=\"hljs-number\">0</span>;\n                }\n                KeyCode::End =&gt; {\n                    <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">max_visible_rows</span> = <span class=\"hljs-keyword\">self</span>.<span class=\"hljs-title function_ invoke__\">page_size</span>();\n                    <span class=\"hljs-keyword\">self</span>.scroll_offset = <span class=\"hljs-keyword\">self</span>.rows.<span class=\"hljs-title function_ invoke__\">len</span>().<span class=\"hljs-title function_ invoke__\">saturating_sub</span>(max_visible_rows);\n                }\n                _ =&gt; {}\n            }\n        }\n\n        <span class=\"hljs-keyword\">if</span> <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">Some</span>(size_msg) = msg.downcast_ref::&lt;WindowSizeMsg&gt;() {\n            <span class=\"hljs-keyword\">self</span>.width = size_msg.width <span class=\"hljs-keyword\">as</span> <span class=\"hljs-type\">i32</span>;\n            <span class=\"hljs-keyword\">self</span>.height = size_msg.height <span class=\"hljs-keyword\">as</span> <span class=\"hljs-type\">i32</span>;\n            <span class=\"hljs-keyword\">self</span>.scroll_offset = <span class=\"hljs-keyword\">self</span>\n                .scroll_offset\n                .<span class=\"hljs-title function_ invoke__\">min</span>(<span class=\"hljs-keyword\">self</span>.rows.<span class=\"hljs-title function_ invoke__\">len</span>().<span class=\"hljs-title function_ invoke__\">saturating_sub</span>(<span class=\"hljs-keyword\">self</span>.<span class=\"hljs-title function_ invoke__\">page_size</span>()));\n        }\n\n        <span class=\"hljs-literal\">None</span>\n    }\n\n    <span class=\"hljs-keyword\">fn</span> <span class=\"hljs-title function_\">view</span>(&amp;<span class=\"hljs-keyword\">self</span>) <span class=\"hljs-punctuation\">-&gt;</span> <span class=\"hljs-type\">String</span> {\n        <span class=\"hljs-keyword\">let</span> (columns, padding) = <span class=\"hljs-keyword\">self</span>.<span class=\"hljs-title function_ invoke__\">layout</span>();\n        <span class=\"hljs-keyword\">if</span> columns &lt; <span class=\"hljs-number\">2</span> || <span class=\"hljs-keyword\">self</span>.height &lt; <span class=\"hljs-number\">6</span> {\n            <span class=\"hljs-keyword\">return</span> <span class=\"hljs-string\">&quot;Resize terminal&quot;</span>\n                .<span class=\"hljs-title function_ invoke__\">chars</span>()\n                .<span class=\"hljs-title function_ invoke__\">take</span>(<span class=\"hljs-keyword\">self</span>.width <span class=\"hljs-keyword\">as</span> <span class=\"hljs-type\">usize</span>)\n                .<span class=\"hljs-title function_ invoke__\">collect</span>();\n        }\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">base_style</span> = Style::<span class=\"hljs-title function_ invoke__\">new</span>().<span class=\"hljs-title function_ invoke__\">padding</span>(<span class=\"hljs-number\">0</span>, padding, <span class=\"hljs-number\">0</span>, padding);\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">header_style</span> = base_style.<span class=\"hljs-title function_ invoke__\">clone</span>().<span class=\"hljs-title function_ invoke__\">foreground</span>(Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;252&quot;</span>)).<span class=\"hljs-title function_ invoke__\">bold</span>(<span class=\"hljs-literal\">true</span>);\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">selected_style</span> = base_style\n            .<span class=\"hljs-title function_ invoke__\">clone</span>()\n            .<span class=\"hljs-title function_ invoke__\">foreground</span>(Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#01BE85&quot;</span>))\n            .<span class=\"hljs-title function_ invoke__\">background</span>(Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;#00432F&quot;</span>));\n\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">max_visible_rows</span> = <span class=\"hljs-keyword\">self</span>.<span class=\"hljs-title function_ invoke__\">page_size</span>();\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">end</span> = (<span class=\"hljs-keyword\">self</span>.scroll_offset + max_visible_rows).<span class=\"hljs-title function_ invoke__\">min</span>(<span class=\"hljs-keyword\">self</span>.rows.<span class=\"hljs-title function_ invoke__\">len</span>());\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">visible_rows</span> = &amp;<span class=\"hljs-keyword\">self</span>.rows[<span class=\"hljs-keyword\">self</span>.scroll_offset..end];\n\n        <span class=\"hljs-comment\">// Build table with styling</span>\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-keyword\">mut </span><span class=\"hljs-variable\">table</span> = Table::<span class=\"hljs-title function_ invoke__\">new</span>()\n            .<span class=\"hljs-title function_ invoke__\">headers</span>(\n                <span class=\"hljs-keyword\">self</span>.headers[..columns]\n                    .<span class=\"hljs-title function_ invoke__\">iter</span>()\n                    .<span class=\"hljs-title function_ invoke__\">map</span>(|s| s.<span class=\"hljs-title function_ invoke__\">as_str</span>())\n                    .collect::&lt;<span class=\"hljs-type\">Vec</span>&lt;_&gt;&gt;(),\n            )\n            .<span class=\"hljs-title function_ invoke__\">rows</span>(\n                visible_rows\n                    .<span class=\"hljs-title function_ invoke__\">iter</span>()\n                    .<span class=\"hljs-title function_ invoke__\">map</span>(|row| {\n                        row[..columns]\n                            .<span class=\"hljs-title function_ invoke__\">iter</span>()\n                            .<span class=\"hljs-title function_ invoke__\">map</span>(|s| s.<span class=\"hljs-title function_ invoke__\">as_str</span>())\n                            .collect::&lt;<span class=\"hljs-type\">Vec</span>&lt;_&gt;&gt;()\n                    })\n                    .collect::&lt;<span class=\"hljs-type\">Vec</span>&lt;_&gt;&gt;(),\n            )\n            .<span class=\"hljs-title function_ invoke__\">border</span>(<span class=\"hljs-title function_ invoke__\">thick_border</span>())\n            .<span class=\"hljs-title function_ invoke__\">width</span>(<span class=\"hljs-keyword\">self</span>.width)\n            .<span class=\"hljs-title function_ invoke__\">style_func_boxed</span>({\n                <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">rows</span> = visible_rows.<span class=\"hljs-title function_ invoke__\">to_vec</span>();\n                <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">type_colors</span> = <span class=\"hljs-keyword\">self</span>.type_colors.<span class=\"hljs-title function_ invoke__\">clone</span>();\n                <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">dim_type_colors</span> = <span class=\"hljs-keyword\">self</span>.dim_type_colors.<span class=\"hljs-title function_ invoke__\">clone</span>();\n\n                <span class=\"hljs-type\">Box</span>::<span class=\"hljs-title function_ invoke__\">new</span>(<span class=\"hljs-keyword\">move</span> |row, col| {\n                    <span class=\"hljs-keyword\">if</span> row == HEADER_ROW {\n                        <span class=\"hljs-keyword\">return</span> header_style.<span class=\"hljs-title function_ invoke__\">clone</span>();\n                    }\n\n                    <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">row_index</span> = row <span class=\"hljs-keyword\">as</span> <span class=\"hljs-type\">usize</span>;\n                    <span class=\"hljs-keyword\">if</span> row_index &gt;= rows.<span class=\"hljs-title function_ invoke__\">len</span>() {\n                        <span class=\"hljs-keyword\">return</span> base_style.<span class=\"hljs-title function_ invoke__\">clone</span>();\n                    }\n\n                    <span class=\"hljs-comment\">// Check if this is Pikachu</span>\n                    <span class=\"hljs-keyword\">if</span> rows[row_index][<span class=\"hljs-number\">1</span>] == <span class=\"hljs-string\">&quot;Pikachu&quot;</span> {\n                        <span class=\"hljs-keyword\">return</span> selected_style.<span class=\"hljs-title function_ invoke__\">clone</span>();\n                    }\n\n                    <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">even</span> = (row + <span class=\"hljs-number\">1</span>) % <span class=\"hljs-number\">2</span> == <span class=\"hljs-number\">0</span>;\n\n                    <span class=\"hljs-comment\">// Handle type columns (TYPE 1 and TYPE 2)</span>\n                    <span class=\"hljs-keyword\">if</span> col == <span class=\"hljs-number\">2</span> || col == <span class=\"hljs-number\">3</span> {\n                        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">col_index</span> = col <span class=\"hljs-keyword\">as</span> <span class=\"hljs-type\">usize</span>;\n                        <span class=\"hljs-keyword\">if</span> col_index &lt; rows[row_index].<span class=\"hljs-title function_ invoke__\">len</span>() {\n                            <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">type_name</span> = &amp;rows[row_index][col_index];\n                            <span class=\"hljs-keyword\">if</span> !type_name.<span class=\"hljs-title function_ invoke__\">is_empty</span>() {\n                                <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">colors</span> = <span class=\"hljs-keyword\">if</span> even { &amp;dim_type_colors } <span class=\"hljs-keyword\">else</span> { &amp;type_colors };\n                                <span class=\"hljs-keyword\">if</span> <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">Some</span>(color) = colors.<span class=\"hljs-title function_ invoke__\">get</span>(type_name) {\n                                    <span class=\"hljs-keyword\">return</span> base_style.<span class=\"hljs-title function_ invoke__\">clone</span>().<span class=\"hljs-title function_ invoke__\">foreground</span>(color.<span class=\"hljs-title function_ invoke__\">clone</span>());\n                                }\n                            }\n                        }\n                    }\n\n                    <span class=\"hljs-comment\">// Regular row coloring</span>\n                    <span class=\"hljs-keyword\">if</span> even {\n                        base_style.<span class=\"hljs-title function_ invoke__\">clone</span>().<span class=\"hljs-title function_ invoke__\">foreground</span>(Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;245&quot;</span>))\n                    } <span class=\"hljs-keyword\">else</span> {\n                        base_style.<span class=\"hljs-title function_ invoke__\">clone</span>().<span class=\"hljs-title function_ invoke__\">foreground</span>(Color::<span class=\"hljs-title function_ invoke__\">from</span>(<span class=\"hljs-string\">&quot;252&quot;</span>))\n                    }\n                })\n            });\n\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">table_output</span> = table.<span class=\"hljs-title function_ invoke__\">render</span>();\n\n        <span class=\"hljs-comment\">// Add navigation help and scroll indicator</span>\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">total_rows</span> = <span class=\"hljs-keyword\">self</span>.rows.<span class=\"hljs-title function_ invoke__\">len</span>();\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">showing_start</span> = <span class=\"hljs-keyword\">self</span>.scroll_offset + <span class=\"hljs-number\">1</span>;\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">showing_end</span> = (<span class=\"hljs-keyword\">self</span>.scroll_offset + visible_rows.<span class=\"hljs-title function_ invoke__\">len</span>()).<span class=\"hljs-title function_ invoke__\">min</span>(total_rows);\n\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">help_text</span> = <span class=\"hljs-keyword\">if</span> total_rows &gt; max_visible_rows {\n            <span class=\"hljs-built_in\">format!</span>(\n                <span class=\"hljs-string\">&quot;Showing rows {}-{} of {} | ↑/k: up, ↓/j: down, Home: top, End: bottom, q: quit&quot;</span>,\n                showing_start, showing_end, total_rows\n            )\n        } <span class=\"hljs-keyword\">else</span> {\n            <span class=\"hljs-string\">&quot;All rows visible | q: quit&quot;</span>.<span class=\"hljs-title function_ invoke__\">to_string</span>()\n        };\n\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">compact</span> = <span class=\"hljs-built_in\">format!</span>(<span class=\"hljs-string\">&quot;{showing_start}-{showing_end}/{total_rows} | ↑/↓ scroll | q quit&quot;</span>);\n        <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">help</span> = [help_text.<span class=\"hljs-title function_ invoke__\">as_str</span>(), &amp;compact, <span class=\"hljs-string\">&quot;↑/↓  q quit&quot;</span>]\n            .<span class=\"hljs-title function_ invoke__\">into_iter</span>()\n            .<span class=\"hljs-title function_ invoke__\">find</span>(|s| <span class=\"hljs-title function_ invoke__\">width</span>(s) &lt;= <span class=\"hljs-keyword\">self</span>.width <span class=\"hljs-keyword\">as</span> <span class=\"hljs-type\">usize</span>)\n            .<span class=\"hljs-title function_ invoke__\">unwrap_or</span>(<span class=\"hljs-string\">&quot;q&quot;</span>);\n        <span class=\"hljs-built_in\">format!</span>(<span class=\"hljs-string\">&quot;{table_output}\\n{help}&quot;</span>)\n    }\n}\n\n<span class=\"hljs-meta\">#[tokio::main]</span>\n<span class=\"hljs-keyword\">async</span> <span class=\"hljs-keyword\">fn</span> <span class=\"hljs-title function_\">main</span>() <span class=\"hljs-punctuation\">-&gt;</span> <span class=\"hljs-type\">Result</span>&lt;(), <span class=\"hljs-type\">Box</span>&lt;<span class=\"hljs-keyword\">dyn</span> std::error::Error&gt;&gt; {\n    <span class=\"hljs-comment\">// Create and run the program</span>\n    <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">program</span> = Program::&lt;AppModel&gt;::<span class=\"hljs-title function_ invoke__\">builder</span>()\n        .<span class=\"hljs-title function_ invoke__\">alt_screen</span>(<span class=\"hljs-literal\">true</span>) <span class=\"hljs-comment\">// Use alternate screen for cleaner display</span>\n        .<span class=\"hljs-title function_ invoke__\">signal_handler</span>(<span class=\"hljs-literal\">true</span>) <span class=\"hljs-comment\">// Enable Ctrl+C handling</span>\n        .<span class=\"hljs-title function_ invoke__\">build</span>()?;\n\n    <span class=\"hljs-comment\">// Run the program and handle errors</span>\n    <span class=\"hljs-keyword\">if</span> <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">Err</span>(err) = program.<span class=\"hljs-title function_ invoke__\">run</span>().<span class=\"hljs-keyword\">await</span> {\n        <span class=\"hljs-keyword\">match</span> err {\n            bubbletea_rs::Error::Interrupted =&gt; {\n                std::process::<span class=\"hljs-title function_ invoke__\">exit</span>(<span class=\"hljs-number\">130</span>);\n            }\n            bubbletea_rs::Error::ProgramKilled =&gt; {\n                std::process::<span class=\"hljs-title function_ invoke__\">exit</span>(<span class=\"hljs-number\">1</span>);\n            }\n            _ =&gt; {\n                <span class=\"hljs-built_in\">eprintln!</span>(<span class=\"hljs-string\">&quot;Error: {}&quot;</span>, err);\n                std::process::<span class=\"hljs-title function_ invoke__\">exit</span>(<span class=\"hljs-number\">1</span>);\n            }\n        }\n    }\n\n    <span class=\"hljs-title function_ invoke__\">Ok</span>(())\n}\n\n<span class=\"hljs-meta\">#[cfg(test)]</span>\n<span class=\"hljs-keyword\">mod</span> tests {\n    <span class=\"hljs-keyword\">use</span> super::*;\n\n    <span class=\"hljs-meta\">#[test]</span>\n    <span class=\"hljs-keyword\">fn</span> <span class=\"hljs-title function_\">table_and_footer_fit_after_resize</span>() {\n        <span class=\"hljs-keyword\">let</span> (<span class=\"hljs-keyword\">mut</span> model, _) = AppModel::<span class=\"hljs-title function_ invoke__\">init</span>();\n        <span class=\"hljs-keyword\">for</span> <span class=\"hljs-variable\">columns</span> <span class=\"hljs-keyword\">in</span> [<span class=\"hljs-number\">120</span>, <span class=\"hljs-number\">100</span>, <span class=\"hljs-number\">80</span>, <span class=\"hljs-number\">72</span>, <span class=\"hljs-number\">60</span>, <span class=\"hljs-number\">48</span>, <span class=\"hljs-number\">40</span>, <span class=\"hljs-number\">24</span>, <span class=\"hljs-number\">80</span>] {\n            model.<span class=\"hljs-title function_ invoke__\">update</span>(<span class=\"hljs-type\">Box</span>::<span class=\"hljs-title function_ invoke__\">new</span>(WindowSizeMsg {\n                width: columns,\n                height: <span class=\"hljs-number\">24</span>,\n            }));\n            <span class=\"hljs-keyword\">for</span> <span class=\"hljs-variable\">offset</span> <span class=\"hljs-keyword\">in</span> [<span class=\"hljs-number\">0</span>, model.rows.<span class=\"hljs-title function_ invoke__\">len</span>() - model.<span class=\"hljs-title function_ invoke__\">page_size</span>()] {\n                model.scroll_offset = offset;\n                <span class=\"hljs-keyword\">let</span> <span class=\"hljs-variable\">frame</span> = model.<span class=\"hljs-title function_ invoke__\">view</span>();\n                <span class=\"hljs-keyword\">let</span> <span class=\"hljs-keyword\">mut </span><span class=\"hljs-variable\">lines</span> = frame.<span class=\"hljs-title function_ invoke__\">lines</span>();\n                <span class=\"hljs-built_in\">assert!</span>(<span class=\"hljs-title function_ invoke__\">width</span>(lines.<span class=\"hljs-title function_ invoke__\">next_back</span>().<span class=\"hljs-title function_ invoke__\">unwrap</span>()) &lt;= columns <span class=\"hljs-keyword\">as</span> <span class=\"hljs-type\">usize</span>);\n                <span class=\"hljs-built_in\">assert_eq!</span>(lines.<span class=\"hljs-title function_ invoke__\">clone</span>().<span class=\"hljs-title function_ invoke__\">count</span>(), <span class=\"hljs-number\">23</span>);\n                <span class=\"hljs-built_in\">assert!</span>(frame.<span class=\"hljs-title function_ invoke__\">starts_with</span>(<span class=\"hljs-string\">&#x27;┏&#x27;</span>));\n                <span class=\"hljs-keyword\">for</span> <span class=\"hljs-variable\">line</span> <span class=\"hljs-keyword\">in</span> lines {\n                    <span class=\"hljs-built_in\">assert_eq!</span>(<span class=\"hljs-title function_ invoke__\">width</span>(line), columns <span class=\"hljs-keyword\">as</span> <span class=\"hljs-type\">usize</span>, <span class=\"hljs-string\">&quot;{line}&quot;</span>);\n                }\n                <span class=\"hljs-keyword\">if</span> columns &gt;= <span class=\"hljs-number\">48</span> {\n                    <span class=\"hljs-built_in\">assert!</span>(frame.<span class=\"hljs-title function_ invoke__\">contains</span>(&amp;model.rows[offset][<span class=\"hljs-number\">4</span>]));\n                }\n            }\n        }\n    }\n}\n"
  },
  "tabs": {
   "pkg": "tabs-example",
@@ -6681,7 +7130,18 @@ const examples = {
    ],
    [
     [
-     " 🧋 Job finished in 305ms",
+     " ",
+     "",
+     ""
+    ],
+    [
+     "🧋",
+     "",
+     "",
+     1
+    ],
+    [
+     " Job finished in 305ms",
      "",
      ""
     ]

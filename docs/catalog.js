@@ -137,7 +137,7 @@ const catalog = [
     "Lists",
     "Resizable table",
     "Fit columns to the terminal width.",
-    "Resize the terminal while the table is open. Follow WindowSizeMsg to see how the model allocates space across columns.",
+    "Shrink the terminal from 80 to 60 columns to remove padding. At 48 columns, the last column disappears so Japanese names still fit. Widen the terminal to restore it.",
   ],
   [
     "spinner",

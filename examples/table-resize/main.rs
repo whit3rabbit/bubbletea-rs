@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use bubbletea_rs::{quit, Cmd, KeyMsg, Model, Msg, Program, WindowSizeMsg};
 use crossterm::event::{KeyCode, KeyModifiers};
-use lipgloss_extras::lipgloss::{thick_border, Color, Style};
+use lipgloss_extras::lipgloss::{thick_border, width, Color, Style};
 use lipgloss_extras::table::{Table, HEADER_ROW};
 
 #[derive(Debug)]
@@ -14,6 +14,36 @@ struct AppModel {
     width: i32,
     height: i32,
     scroll_offset: usize,
+}
+
+impl AppModel {
+    fn page_size(&self) -> usize {
+        // Reserve four lines for the frame and header, plus one for help.
+        (self.height - 5).max(1) as usize
+    }
+
+    fn layout(&self) -> (usize, i32) {
+        // Keep a record on one line so scrolling counts records, even with
+        // double-width names. Remove padding before dropping trailing columns.
+        let mut required = 1;
+        let mut columns = 0;
+        for (j, header) in self.headers.iter().enumerate() {
+            let widest = self
+                .rows
+                .iter()
+                .map(|row| width(&row[j]))
+                .max()
+                .unwrap_or(0);
+            let next = required + widest.max(width(header)) + 1;
+            if next > self.width as usize {
+                break;
+            }
+            required = next;
+            columns += 1;
+        }
+        let padding = i32::from(required + columns * 2 <= self.width as usize);
+        (columns, padding)
+    }
 }
 
 impl Model for AppModel {
@@ -302,8 +332,7 @@ impl Model for AppModel {
                     }
                 }
                 KeyCode::Down | KeyCode::Char('j') => {
-                    let available_height = (self.height - 4).max(3) as usize;
-                    let max_visible_rows = available_height.saturating_sub(1);
+                    let max_visible_rows = self.page_size();
                     if self.scroll_offset + max_visible_rows < self.rows.len() {
                         self.scroll_offset += 1;
                     }
@@ -312,8 +341,7 @@ impl Model for AppModel {
                     self.scroll_offset = 0;
                 }
                 KeyCode::End => {
-                    let available_height = (self.height - 4).max(3) as usize;
-                    let max_visible_rows = available_height.saturating_sub(1);
+                    let max_visible_rows = self.page_size();
                     self.scroll_offset = self.rows.len().saturating_sub(max_visible_rows);
                 }
                 _ => {}
@@ -323,48 +351,56 @@ impl Model for AppModel {
         if let Some(size_msg) = msg.downcast_ref::<WindowSizeMsg>() {
             self.width = size_msg.width as i32;
             self.height = size_msg.height as i32;
+            self.scroll_offset = self
+                .scroll_offset
+                .min(self.rows.len().saturating_sub(self.page_size()));
         }
 
         None
     }
 
     fn view(&self) -> String {
-        let base_style = Style::new().padding(0, 1, 0, 1);
+        let (columns, padding) = self.layout();
+        if columns < 2 || self.height < 6 {
+            return "Resize terminal"
+                .chars()
+                .take(self.width as usize)
+                .collect();
+        }
+        let base_style = Style::new().padding(0, padding, 0, padding);
         let header_style = base_style.clone().foreground(Color::from("252")).bold(true);
         let selected_style = base_style
             .clone()
             .foreground(Color::from("#01BE85"))
             .background(Color::from("#00432F"));
 
-        // Calculate how many rows can fit in the terminal
-        // Account for header, borders, and some padding
-        let available_height = (self.height - 4).max(3) as usize; // Reserve space for borders
-        let max_visible_rows = available_height.saturating_sub(1); // Reserve space for header
-
-        // Determine which rows to show based on scroll offset
-        let visible_rows: Vec<Vec<String>> = if self.rows.len() <= max_visible_rows {
-            // All rows fit, show everything
-            self.rows.clone()
-        } else {
-            // Need to scroll, show rows based on scroll offset
-            let start_idx = self.scroll_offset;
-            let end_idx = (start_idx + max_visible_rows).min(self.rows.len());
-            self.rows[start_idx..end_idx].to_vec()
-        };
+        let max_visible_rows = self.page_size();
+        let end = (self.scroll_offset + max_visible_rows).min(self.rows.len());
+        let visible_rows = &self.rows[self.scroll_offset..end];
 
         // Build table with styling
         let mut table = Table::new()
-            .headers(self.headers.iter().map(|s| s.as_str()).collect::<Vec<_>>())
+            .headers(
+                self.headers[..columns]
+                    .iter()
+                    .map(|s| s.as_str())
+                    .collect::<Vec<_>>(),
+            )
             .rows(
                 visible_rows
                     .iter()
-                    .map(|row| row.iter().map(|s| s.as_str()).collect::<Vec<_>>())
+                    .map(|row| {
+                        row[..columns]
+                            .iter()
+                            .map(|s| s.as_str())
+                            .collect::<Vec<_>>()
+                    })
                     .collect::<Vec<_>>(),
             )
             .border(thick_border())
             .width(self.width)
             .style_func_boxed({
-                let rows = visible_rows.clone();
+                let rows = visible_rows.to_vec();
                 let type_colors = self.type_colors.clone();
                 let dim_type_colors = self.dim_type_colors.clone();
 
@@ -424,7 +460,12 @@ impl Model for AppModel {
             "All rows visible | q: quit".to_string()
         };
 
-        format!("{}\n{}", table_output, help_text)
+        let compact = format!("{showing_start}-{showing_end}/{total_rows} | ↑/↓ scroll | q quit");
+        let help = [help_text.as_str(), &compact, "↑/↓  q quit"]
+            .into_iter()
+            .find(|s| width(s) <= self.width as usize)
+            .unwrap_or("q");
+        format!("{table_output}\n{help}")
     }
 }
 
@@ -453,4 +494,34 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn table_and_footer_fit_after_resize() {
+        let (mut model, _) = AppModel::init();
+        for columns in [120, 100, 80, 72, 60, 48, 40, 24, 80] {
+            model.update(Box::new(WindowSizeMsg {
+                width: columns,
+                height: 24,
+            }));
+            for offset in [0, model.rows.len() - model.page_size()] {
+                model.scroll_offset = offset;
+                let frame = model.view();
+                let mut lines = frame.lines();
+                assert!(width(lines.next_back().unwrap()) <= columns as usize);
+                assert_eq!(lines.clone().count(), 23);
+                assert!(frame.starts_with('┏'));
+                for line in lines {
+                    assert_eq!(width(line), columns as usize, "{line}");
+                }
+                if columns >= 48 {
+                    assert!(frame.contains(&model.rows[offset][4]));
+                }
+            }
+        }
+    }
 }

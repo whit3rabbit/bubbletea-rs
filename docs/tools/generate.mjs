@@ -44,9 +44,20 @@ async function screen(id) {
       const bg = c.isBgRGB()
         ? "#" + c.getBgColor().toString(16).padStart(6, "0")
         : "";
-      if (!groups.length || groups.at(-1)[1] !== fg || groups.at(-1)[2] !== bg)
+      // Preserve the terminal's cell count when browser fallback fonts differ.
+      const text = c.getChars() || " ";
+      if (c.getWidth() !== 1 || text.length !== 1) {
+        groups.push([text, fg, bg, c.getWidth()]);
+        continue;
+      }
+      if (
+        !groups.length ||
+        groups.at(-1)[3] ||
+        groups.at(-1)[1] !== fg ||
+        groups.at(-1)[2] !== bg
+      )
         groups.push(["", fg, bg]);
-      groups.at(-1)[0] += c.getChars() || " ";
+      groups.at(-1)[0] += text;
     }
     while (groups.length) {
       const last = groups.at(-1);

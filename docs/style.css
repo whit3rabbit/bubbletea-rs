@@ -286,6 +286,10 @@ code {
   margin: auto;
   line-height: 1.38;
 }
+.terminal.cell-grid pre {
+  line-height: 1.1;
+  font-variant-ligatures: none;
+}
 .card[href$="/textinputs"] pre {
   font-size: 14px;
   margin: 0 12%;
