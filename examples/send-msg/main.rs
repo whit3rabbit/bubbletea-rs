@@ -11,7 +11,7 @@
 
 use bubbletea_rs::{batch, quit, tick, Cmd, KeyMsg, Model, Msg, Program};
 use lipgloss_extras::lipgloss::{Color, Style};
-use rand::Rng;
+use rand::RngExt;
 use std::time::Duration;
 
 /// Result message sent from external task
@@ -202,15 +202,15 @@ fn random_food() -> String {
         "some ramen",
     ];
 
-    let mut rng = rand::thread_rng();
-    foods[rng.gen_range(0..foods.len())].to_string()
+    let mut rng = rand::rng();
+    foods[rng.random_range(0..foods.len())].to_string()
 }
 
 /// Command to simulate food eating activity (matching Go version's external sending)
 fn simulate_food_eating() -> Cmd {
     Box::pin(async move {
         // Random pause between 100-999ms like Go version
-        let pause_ms = rand::thread_rng().gen_range(100..=999);
+        let pause_ms = rand::rng().random_range(100..=999);
         let pause = Duration::from_millis(pause_ms);
         tokio::time::sleep(pause).await;
 

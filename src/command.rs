@@ -2,19 +2,19 @@
 //! Commands are asynchronous operations that can produce messages to update the model.
 
 use crate::event::{
-    next_timer_id, BatchCmdMsg, ClearScreenMsg, DisableBracketedPasteMsg, DisableMouseMsg,
-    DisableReportFocusMsg, EnableBracketedPasteMsg, EnableMouseAllMotionMsg,
+    next_timer_id, BatchCmdMsg, BatchMsgInternal, ClearScreenMsg, DisableBracketedPasteMsg,
+    DisableMouseMsg, DisableReportFocusMsg, EnableBracketedPasteMsg, EnableMouseAllMotionMsg,
     EnableMouseCellMotionMsg, EnableReportFocusMsg, EnterAltScreenMsg, ExitAltScreenMsg,
     HideCursorMsg, InterruptMsg, KillMsg, Msg, PrintMsg, PrintfMsg, QuitMsg, RequestWindowSizeMsg,
-    ShowCursorMsg, SuspendMsg,
+    SequenceMsg, ShowCursorMsg, SuspendMsg,
 };
 use std::future::Future;
 use std::pin::Pin;
 use std::process::Command as StdCommand;
 use std::sync::OnceLock;
+use std::task::Poll;
 use std::time::Duration;
 use tokio::process::Command as TokioCommand;
-use tokio::time::interval;
 use tokio_util::sync::CancellationToken;
 
 /// A command represents an asynchronous operation that may produce a message.
@@ -139,8 +139,13 @@ pub fn interrupt() -> Cmd {
 
 /// Creates a command that suspends the application.
 ///
-/// This command sends a `SuspendMsg` to the program, which can be used
-/// to temporarily pause the application and release terminal control.
+/// The program restores the terminal and stops its process group, like Ctrl+Z
+/// does in a normal shell command. When it is resumed (for example with `fg`),
+/// the model receives `SuspendMsg`, `ResumeMsg` and a `WindowSizeMsg`, in that
+/// order.
+///
+/// Windows has no job control. There the program keeps running and the model
+/// receives the same messages right away.
 pub fn suspend() -> Cmd {
     Box::pin(async { Some(Box::new(SuspendMsg) as Msg) })
 }
@@ -201,7 +206,8 @@ pub fn batch(cmds: Vec<Cmd>) -> Cmd {
 /// Creates a command that executes a sequence of commands sequentially.
 ///
 /// The commands in the sequence will be executed one after another in order.
-/// All messages produced by the commands will be collected and returned.
+/// Each message is delivered once it is ready, without waiting for the commands
+/// after it. A [`batch`] in the sequence is done when all of its commands are.
 /// This is useful when you need to perform operations that depend on the
 /// completion of previous operations.
 ///
@@ -243,17 +249,31 @@ pub fn batch(cmds: Vec<Cmd>) -> Cmd {
 /// ```
 pub fn sequence(cmds: Vec<Cmd>) -> Cmd {
     Box::pin(async move {
-        let mut results = Vec::new();
-        for cmd in cmds {
-            if let Some(msg) = cmd.await {
-                results.push(msg);
-            }
+        let mut messages: Vec<Msg> = Vec::new();
+        let mut cmds = cmds.into_iter();
+        while let Some(mut cmd) = cmds.next() {
+            // Messages that are ready at once travel together, so nothing is
+            // drawn halfway through, say, entering the alt screen and clearing it.
+            let polled = std::future::poll_fn(|cx| Poll::Ready(cmd.as_mut().poll(cx))).await;
+            let unfinished: Cmd = match polled {
+                Poll::Pending => cmd,
+                Poll::Ready(Some(msg))
+                    if msg.is::<BatchCmdMsg>() || msg.is::<BatchMsgInternal>() =>
+                {
+                    Box::pin(std::future::ready(Some(msg)))
+                }
+                Poll::Ready(msg) => {
+                    messages.extend(msg);
+                    continue;
+                }
+            };
+            // The rest takes time, so the program runs it. Waiting for it here
+            // would hold back the messages collected so far.
+            let rest = std::iter::once(unfinished).chain(cmds).collect();
+            messages.push(Box::new(SequenceMsg(rest)));
+            break;
         }
-        if results.is_empty() {
-            None
-        } else {
-            Some(Box::new(crate::event::BatchMsgInternal { messages: results }) as Msg)
-        }
+        (!messages.is_empty()).then(|| Box::new(BatchMsgInternal { messages }) as Msg)
     })
 }
 
@@ -320,11 +340,7 @@ where
     F: Fn(Duration) -> Msg + Send + 'static,
 {
     Box::pin(async move {
-        let mut ticker = interval(duration);
-        // The first tick completes immediately; advance once to move to the start
-        ticker.tick().await; // consume the immediate tick
-                             // Now wait for one full duration before emitting
-        ticker.tick().await;
+        tokio::time::sleep(duration).await;
         Some(f(duration))
     })
 }
@@ -619,7 +635,8 @@ pub fn exit_alt_screen() -> Cmd {
 /// Creates a command that enables mouse cell motion reporting.
 ///
 /// This command sends an `EnableMouseCellMotionMsg` to the program, which will
-/// enable mouse events for individual cells in the terminal.
+/// report clicks, the wheel, and movement while a button is held. For hovering
+/// as well, use [`enable_mouse_all_motion`].
 pub fn enable_mouse_cell_motion() -> Cmd {
     Box::pin(async { Some(Box::new(EnableMouseCellMotionMsg) as Msg) })
 }

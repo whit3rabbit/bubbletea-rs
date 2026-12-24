@@ -178,3 +178,58 @@ async fn test_custom_input_eof() {
     // Wait for the handler to complete
     let _ = handle.await;
 }
+
+/// Feeds `chunks` one at a time to a reader that stays open, and returns the
+/// keys that arrive for each of them.
+async fn keys_per_chunk(chunks: &[&[u8]]) -> Vec<Vec<KeyCode>> {
+    use tokio::io::AsyncWriteExt;
+    let (event_tx, mut event_rx) = mpsc::unbounded_channel::<Msg>();
+    let (mut writer, reader) = tokio::io::duplex(64);
+    let handler = InputHandler::with_source(event_tx, InputSource::Custom(Box::pin(reader)));
+    let handle = tokio::spawn(handler.run());
+
+    let mut result = Vec::new();
+    for chunk in chunks {
+        writer.write_all(chunk).await.unwrap();
+        // Simulated time only moves on once the handler waits for more input.
+        tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+        let mut keys = Vec::new();
+        while let Ok(msg) = event_rx.try_recv() {
+            keys.push(msg.downcast_ref::<KeyMsg>().unwrap().key);
+        }
+        result.push(keys);
+    }
+    assert!(!handle.is_finished(), "the handler gave up on the input");
+    result
+}
+
+// Somebody typing over a connection sends single keys, and `\r` for Enter.
+#[tokio::test(start_paused = true)]
+async fn test_custom_input_does_not_wait_for_a_newline() {
+    use KeyCode::{Char, Enter};
+    let keys = keys_per_chunk(&[b"q", b"\r", b"a\r\nb", b"\r", b"\n", b"\n\r", b"\rx"]).await;
+    let expected = [
+        vec![Char('q')],
+        vec![Enter],
+        vec![Char('a'), Enter, Char('b')],
+        vec![Enter], // The next chunk completes this `\r\n`
+        vec![],
+        vec![Enter, Enter],
+        vec![Enter, Char('x')],
+    ];
+    assert_eq!(keys, expected);
+}
+
+#[tokio::test(start_paused = true)]
+async fn test_custom_input_decodes_split_and_invalid_utf8() {
+    use KeyCode::Char;
+    let keys = keys_per_chunk(&[b"\xe4\xb8", b"\x96!", b"a\xffb", b"\xe4\xb8", b"c"]).await;
+    let expected = [
+        vec![],
+        vec![Char('世'), Char('!')],
+        vec![Char('a'), Char('\u{fffd}'), Char('b')],
+        vec![],
+        vec![Char('\u{fffd}'), Char('c')],
+    ];
+    assert_eq!(keys, expected);
+}

@@ -4,72 +4,13 @@ use crossterm::event::{KeyCode, KeyModifiers};
 #[path = "../main.rs"]
 mod progress_download_main;
 use progress_download_main::{
-    AnimatedProgressBar, DownloadSimulator, DownloadTickMsg, FinalPauseMsg, ProgressDownloadModel,
-    ProgressErrMsg, ProgressFrameMsg, ProgressMsg,
+    wait_for_download, AnimatedProgressBar, DownloadMsg, FinalPauseMsg, ProgressDownloadModel,
+    ProgressErrMsg, ProgressFrameMsg, ProgressMsg, PROGRESS_CHANNEL,
 };
+use tokio::sync::mpsc;
 
-#[test]
-fn test_download_simulator_new() {
-    let simulator = DownloadSimulator::new("test.zip".to_string(), 5);
-
-    assert_eq!(simulator.file_name, "test.zip");
-    assert_eq!(simulator.total_size, 5 * 1024 * 1024); // 5MB in bytes
-    assert_eq!(simulator.progress(), 0.0);
-    assert!(!simulator.is_complete);
-    assert!(simulator.has_error.is_none());
-}
-
-#[test]
-fn test_download_simulator_progress() {
-    let mut simulator = DownloadSimulator::new("test.zip".to_string(), 1);
-
-    // Simulate some progress
-    simulator.downloaded = 512 * 1024; // Half of 1MB
-    assert_eq!(simulator.progress(), 0.5);
-
-    // Simulate completion
-    simulator.downloaded = 1024 * 1024; // Full 1MB
-    assert_eq!(simulator.progress(), 1.0);
-}
-
-#[test]
-fn test_download_simulator_completion() {
-    let mut simulator = DownloadSimulator::new("test.zip".to_string(), 1);
-
-    assert!(!simulator.is_complete);
-
-    simulator.is_complete = true;
-    assert!(simulator.is_complete);
-}
-
-#[test]
-fn test_download_simulator_error() {
-    let mut simulator = DownloadSimulator::new("test.zip".to_string(), 1);
-
-    assert!(simulator.has_error.is_none());
-
-    simulator.has_error = Some("Network error".to_string());
-    assert_eq!(simulator.has_error, Some("Network error".to_string()));
-}
-
-#[test]
-fn test_download_simulator_tick() {
-    let mut simulator = DownloadSimulator::new("test.zip".to_string(), 1);
-    simulator.error_chance = 0; // No errors for this test
-
-    let initial_progress = simulator.progress();
-    let result = simulator.tick();
-
-    assert!(result.is_ok());
-    assert!(simulator.progress() > initial_progress);
-
-    // Eventually should complete
-    while !simulator.is_complete && simulator.has_error.is_none() {
-        let _ = simulator.tick();
-    }
-
-    assert!(simulator.is_complete);
-    assert_eq!(simulator.progress(), 1.0);
+fn new_model() -> ProgressDownloadModel {
+    ProgressDownloadModel::new(mpsc::unbounded_channel().1)
 }
 
 #[test]
@@ -79,8 +20,6 @@ fn test_animated_progress_bar_new() {
     assert_eq!(progress.width, 40);
     assert_eq!(progress.current_percent, 0.0);
     assert_eq!(progress.target_percent, 0.0);
-    assert_eq!(progress.filled_char, '█');
-    assert_eq!(progress.empty_char, '░');
     assert_eq!(progress.animation_speed, 0.15);
 }
 
@@ -95,8 +34,7 @@ fn test_animated_progress_bar_set_percent() {
     assert!(cmd.is_some()); // Should start animation
 
     // Set to same value - no animation needed
-    let cmd = progress.set_percent(0.0);
-    assert_eq!(progress.target_percent, 0.0);
+    let cmd = AnimatedProgressBar::new().set_percent(0.0);
     assert!(cmd.is_none()); // No animation needed
 }
 
@@ -147,62 +85,44 @@ fn test_animated_progress_bar_view() {
 
 #[test]
 fn test_progress_download_model_new() {
-    let model = ProgressDownloadModel::new("test.zip".to_string(), 5);
+    let model = new_model();
 
-    assert_eq!(model.downloader.file_name, "test.zip");
-    assert_eq!(model.downloader.total_size, 5 * 1024 * 1024);
     assert_eq!(model.progress.current_percent, 0.0);
     assert!(model.error.is_none());
 }
 
 #[test]
 fn test_progress_download_model_init() {
+    *PROGRESS_CHANNEL.lock().unwrap() = Some(mpsc::unbounded_channel().1);
     let (model, cmd) = ProgressDownloadModel::init();
 
     // Should start with default values
     assert_eq!(model.progress.percent(), 0.0);
     assert!(model.error.is_none());
 
-    // Should start download simulation with tick command
+    // Should wait for the download
     assert!(cmd.is_some());
 }
 
 #[test]
 fn test_update_window_size() {
-    let mut model = ProgressDownloadModel::new("test.zip".to_string(), 1);
+    let mut model = new_model();
 
     model.update_window_size(100, 30);
     assert_eq!(model.progress.width, 80); // Max width cap
 
     // Test smaller window
     model.update_window_size(50, 20);
-    assert_eq!(model.progress.width, 42); // 50 - 8 (padding)
+    assert_eq!(model.progress.width, 41); // 50 - 9 (padding and label)
 
     // Test very small window
     model.update_window_size(10, 5);
-    assert_eq!(model.progress.width, 2); // 10 - 8 (padding)
-}
-
-#[test]
-fn test_download_tick_message() {
-    let mut model = ProgressDownloadModel::new("test.zip".to_string(), 1);
-    model.downloader.error_chance = 0; // No errors for this test
-
-    let initial_progress = model.progress.target_percent;
-
-    let tick_msg = Box::new(DownloadTickMsg) as Msg;
-    let cmd = model.update(tick_msg);
-
-    // Progress should advance
-    assert!(model.progress.target_percent >= initial_progress);
-
-    // Should return batched commands (animation + next tick or completion)
-    assert!(cmd.is_some());
+    assert_eq!(model.progress.width, 1); // 10 - 9 (padding and label)
 }
 
 #[test]
 fn test_progress_message() {
-    let mut model = ProgressDownloadModel::new("test.zip".to_string(), 1);
+    let mut model = new_model();
     let initial_target = model.progress.target_percent;
 
     let progress_msg = Box::new(ProgressMsg(0.5)) as Msg;
@@ -218,7 +138,7 @@ fn test_progress_message() {
 
 #[test]
 fn test_progress_message_completion() {
-    let mut model = ProgressDownloadModel::new("test.zip".to_string(), 1);
+    let mut model = new_model();
 
     let progress_msg = Box::new(ProgressMsg(1.0)) as Msg;
     let cmd = model.update(progress_msg);
@@ -232,7 +152,7 @@ fn test_progress_message_completion() {
 
 #[test]
 fn test_progress_frame_message() {
-    let mut model = ProgressDownloadModel::new("test.zip".to_string(), 1);
+    let mut model = new_model();
     model.progress.target_percent = 0.5;
     model.progress.current_percent = 0.0;
 
@@ -247,7 +167,7 @@ fn test_progress_frame_message() {
 
 #[test]
 fn test_progress_error_message() {
-    let mut model = ProgressDownloadModel::new("test.zip".to_string(), 1);
+    let mut model = new_model();
 
     let error_msg = Box::new(ProgressErrMsg {
         error: "Network timeout".to_string(),
@@ -264,7 +184,7 @@ fn test_progress_error_message() {
 
 #[test]
 fn test_final_pause_message() {
-    let mut model = ProgressDownloadModel::new("test.zip".to_string(), 1);
+    let mut model = new_model();
 
     let pause_msg = Box::new(FinalPauseMsg) as Msg;
     let cmd = model.update(pause_msg);
@@ -275,7 +195,7 @@ fn test_final_pause_message() {
 
 #[test]
 fn test_window_size_message() {
-    let mut model = ProgressDownloadModel::new("test.zip".to_string(), 1);
+    let mut model = new_model();
 
     let size_msg = Box::new(WindowSizeMsg {
         width: 120,
@@ -290,7 +210,7 @@ fn test_window_size_message() {
 
 #[test]
 fn test_key_message_quits() {
-    let mut model = ProgressDownloadModel::new("test.zip".to_string(), 1);
+    let mut model = new_model();
 
     let key_msg = Box::new(KeyMsg {
         key: KeyCode::Char('q'),
@@ -313,7 +233,7 @@ fn test_any_key_quits() {
     ];
 
     for key in keys {
-        let mut model = ProgressDownloadModel::new("test.zip".to_string(), 1);
+        let mut model = new_model();
         let key_msg = Box::new(KeyMsg {
             key,
             modifiers: KeyModifiers::NONE,
@@ -326,7 +246,7 @@ fn test_any_key_quits() {
 
 #[test]
 fn test_ctrl_c_quits() {
-    let mut model = ProgressDownloadModel::new("test.zip".to_string(), 1);
+    let mut model = new_model();
 
     let key_msg = Box::new(KeyMsg {
         key: KeyCode::Char('c'),
@@ -340,10 +260,9 @@ fn test_ctrl_c_quits() {
 
 #[test]
 fn test_view_initial_state() {
-    let model = ProgressDownloadModel::new("example.zip".to_string(), 1);
+    let model = new_model();
     let view = model.view();
 
-    assert!(view.contains("Downloading example.zip..."));
     assert!(view.contains("0.0%"));
     assert!(view.contains("Press any key to quit"));
 
@@ -351,44 +270,40 @@ fn test_view_initial_state() {
     assert!(view.starts_with('\n'));
     let lines: Vec<&str> = view.lines().collect();
     assert!(lines.len() >= 4);
-    assert!(lines[1].starts_with("  ")); // Download line has padding
-    assert!(lines[2].starts_with("  ")); // Progress line has padding
-    assert!(lines[4].starts_with("  ")); // Help line has padding
+    assert!(lines[1].starts_with("  ")); // Progress line has padding
+    assert!(lines[3].starts_with("  ")); // Help line has padding
 }
 
 #[test]
 fn test_view_in_progress() {
-    let mut model = ProgressDownloadModel::new("example.zip".to_string(), 1);
+    let mut model = new_model();
     model.progress.current_percent = 0.75;
 
     let view = model.view();
 
-    assert!(view.contains("Downloading example.zip..."));
     assert!(view.contains("75.0%"));
     assert!(view.contains("Press any key to quit"));
 }
 
 #[test]
 fn test_view_with_error() {
-    let mut model = ProgressDownloadModel::new("example.zip".to_string(), 1);
+    let mut model = new_model();
     model.error = Some("Connection failed".to_string());
 
     let view = model.view();
 
     assert!(view.contains("Error downloading: Connection failed"));
-    assert!(!view.contains("Downloading example.zip..."));
     assert!(!view.contains("Press any key to quit"));
 }
 
 #[test]
 fn test_view_completed() {
-    let mut model = ProgressDownloadModel::new("example.zip".to_string(), 1);
+    let mut model = new_model();
     model.progress.current_percent = 1.0;
 
     let view = model.view();
 
     assert!(view.contains("100.0%"));
-    assert!(view.contains("Downloading example.zip..."));
 }
 
 #[test]
@@ -401,7 +316,7 @@ fn test_progress_msg_clone() {
 
 #[test]
 fn test_multiple_progress_updates() {
-    let mut model = ProgressDownloadModel::new("test.zip".to_string(), 1);
+    let mut model = new_model();
 
     // Simulate progress updates: 0% -> 25% -> 50% -> 75% -> 100%
     let progress_values = [0.25, 0.5, 0.75, 1.0];
@@ -412,11 +327,9 @@ fn test_multiple_progress_updates() {
 
         assert_eq!(model.progress.target_percent, progress);
 
-        if progress < 1.0 {
-            assert!(cmd.is_some()); // Should return animation command
-        } else {
-            assert!(cmd.is_some()); // Should return completion commands
-        }
+        // The first update starts the animation, later ones only move its
+        // target.
+        assert_eq!(cmd.is_some(), progress == 0.25, "at {progress}");
     }
 
     // Final state should be 100%
@@ -453,14 +366,6 @@ fn test_animation_progression() {
 }
 
 #[test]
-fn test_download_simulator_zero_size() {
-    let simulator = DownloadSimulator::new("empty.txt".to_string(), 0);
-
-    assert_eq!(simulator.total_size, 0);
-    assert_eq!(simulator.progress(), 0.0); // Should handle zero division
-}
-
-#[test]
 fn test_progress_bar_clamp() {
     let mut progress = AnimatedProgressBar::new();
 
@@ -475,9 +380,8 @@ fn test_progress_bar_clamp() {
 
 #[test]
 fn test_debug_implementations() {
-    let simulator = DownloadSimulator::new("test.zip".to_string(), 1);
     let progress = AnimatedProgressBar::new();
-    let model = ProgressDownloadModel::new("test.zip".to_string(), 1);
+    let model = new_model();
     let progress_msg = ProgressMsg(0.5);
     let frame_msg = ProgressFrameMsg;
     let error_msg = ProgressErrMsg {
@@ -486,7 +390,6 @@ fn test_debug_implementations() {
     let pause_msg = FinalPauseMsg;
 
     // All should implement Debug
-    let _ = format!("{:?}", simulator);
     let _ = format!("{:?}", progress);
     let _ = format!("{:?}", model);
     let _ = format!("{:?}", progress_msg);
@@ -497,7 +400,7 @@ fn test_debug_implementations() {
 
 #[test]
 fn test_edge_case_small_progress_increments() {
-    let mut model = ProgressDownloadModel::new("test.zip".to_string(), 1);
+    let mut model = new_model();
 
     // Test very small increment
     let progress_msg = Box::new(ProgressMsg(0.001)) as Msg;
@@ -509,13 +412,66 @@ fn test_edge_case_small_progress_increments() {
 }
 
 #[test]
-fn test_large_file_size() {
-    let mut simulator = DownloadSimulator::new("large-file.zip".to_string(), 1000); // 1GB
+fn test_only_one_animation_runs_at_a_time() {
+    let mut progress = AnimatedProgressBar::new();
+    assert!(progress.set_percent(0.2).is_some());
+    assert!(progress.set_percent(0.4).is_none());
 
-    assert_eq!(simulator.total_size, 1000 * 1024 * 1024);
+    // The running chain settles on the newest target, then a new one may start
+    while progress.update_animation().is_some() {}
+    assert_eq!(progress.percent(), 0.4);
+    assert!(progress.set_percent(0.6).is_some());
+}
 
-    // Simulate 1% progress
-    simulator.downloaded = 10 * 1024 * 1024; // 10MB of 1GB
+#[tokio::test]
+async fn test_waiting_skips_to_the_newest_message() {
+    let (sender, receiver) = mpsc::unbounded_channel();
+    let model = ProgressDownloadModel::new(receiver);
+    for i in 1..=100 {
+        let _ = sender.send(Box::new(ProgressMsg(i as f64 / 100.0)) as Msg);
+    }
 
-    assert!((simulator.progress() - 0.01).abs() < 0.001);
+    let msg = wait_for_download(model.progress_receiver.clone())
+        .await
+        .unwrap();
+    let news = msg.downcast::<DownloadMsg>().unwrap();
+    assert_eq!(news.0.downcast_ref::<ProgressMsg>().unwrap().0, 1.0);
+
+    // No more messages once the download task is gone
+    drop(sender);
+    assert!(wait_for_download(model.progress_receiver.clone())
+        .await
+        .is_none());
+}
+
+#[test]
+fn test_download_message_moves_the_bar_and_keeps_waiting() {
+    let mut model = new_model();
+    let news = DownloadMsg(Box::new(ProgressMsg(0.5)));
+    assert!(model.update(Box::new(news)).is_some());
+    assert_eq!(model.progress.target_percent, 0.5);
+}
+
+#[test]
+fn test_exit_waits_until_the_bar_is_full() {
+    let mut model = new_model();
+    let _ = model.update(Box::new(ProgressMsg(1.0)) as Msg);
+
+    // Every frame asks for the next one, until the last one schedules the exit
+    while model.progress.animating {
+        assert!(model.progress.percent() < 1.0);
+        assert!(model.update(Box::new(ProgressFrameMsg) as Msg).is_some());
+    }
+    assert_eq!(model.progress.percent(), 1.0);
+}
+
+#[test]
+fn test_exits_when_the_last_step_is_too_small_to_animate() {
+    let mut model = new_model();
+    model.progress.current_percent = 0.9995;
+
+    let cmd = model.update(Box::new(ProgressMsg(1.0)) as Msg);
+    assert!(!model.progress.animating);
+    assert_eq!(model.progress.percent(), 1.0);
+    assert!(cmd.is_some());
 }

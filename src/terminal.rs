@@ -21,15 +21,15 @@
 //! - Cursor visibility control
 //! - Efficient rendering with buffering
 
-use crate::Error;
+use crate::{Error, MouseMotion};
 use crossterm::{
-    cursor::{Hide, Show},
+    cursor::{Hide, MoveTo, Show},
     event::{
         DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste,
         EnableFocusChange, EnableMouseCapture,
     },
-    execute,
-    terminal::{self, EnterAlternateScreen, LeaveAlternateScreen},
+    execute, queue,
+    terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen},
 };
 use std::io::{self, Write};
 use std::sync::Arc;
@@ -162,9 +162,9 @@ pub trait TerminalInterface {
     async fn enable_mouse(&mut self) -> Result<(), Error>;
     /// Enable cell-motion mouse reporting.
     ///
-    /// Enables mouse motion reporting when the mouse moves between different
-    /// character cells. This provides more detailed movement tracking than
-    /// basic mouse capture while being less intensive than all-motion reporting.
+    /// Reports clicks, the wheel, and movement from cell to cell while a button
+    /// is held. Hovering is not reported, which makes this much less intensive
+    /// than all-motion reporting. On Windows it is the same as that.
     ///
     /// # Errors
     ///
@@ -266,6 +266,13 @@ pub trait TerminalInterface {
     ///
     /// Returns an error if the cursor visibility cannot be changed.
     async fn hide_cursor(&mut self) -> Result<(), Error>;
+    /// Set the terminal window title.
+    ///
+    /// Does nothing by default, so existing implementations keep compiling.
+    async fn set_window_title(&mut self, _title: &str) -> Result<(), Error> {
+        Ok(())
+    }
+
     /// Clear the visible screen contents.
     ///
     /// Clears the entire visible screen, typically filling it with the
@@ -276,11 +283,17 @@ pub trait TerminalInterface {
     ///
     /// Returns an error if the screen cannot be cleared.
     async fn clear(&mut self) -> Result<(), Error>;
+    /// Forget what is on screen, so the next frame is drawn in full.
+    ///
+    /// Needed after something else changed the screen, such as a resize.
+    /// Does nothing by default, which suits implementations that always draw
+    /// the whole frame.
+    fn invalidate(&mut self) {}
     /// Render the provided content to the terminal.
     ///
-    /// Displays the given content on the terminal screen. This typically
-    /// involves clearing the screen and writing the new content from the
-    /// top-left corner. Newlines in the content will be properly handled
+    /// Displays the given content on the terminal screen, starting at the
+    /// top-left corner. Implementations may write only what differs from the
+    /// previous frame. Newlines in the content will be properly handled
     /// for the target terminal.
     ///
     /// # Arguments
@@ -340,6 +353,8 @@ pub trait TerminalInterface {
 ///
 /// - Uses a pre-allocated render buffer to minimize allocations
 /// - Tracks state to avoid redundant terminal operations
+/// - Writes only the lines that changed since the last frame. Custom writers
+///   get whole frames, because the width of what is behind them is unknown
 /// - Efficiently handles newline conversion for cross-platform compatibility
 ///
 /// # Example
@@ -369,12 +384,19 @@ pub trait TerminalInterface {
 pub struct Terminal {
     raw_mode: bool,
     alt_screen: bool,
-    mouse_enabled: bool,
+    mouse_motion: MouseMotion,
     focus_reporting: bool,
+    /// Whether bracketed paste mode is currently active
+    bracketed_paste: bool,
     cursor_visible: bool,
+    /// Whether the next frame must clear the whole screen first, because it
+    /// holds something other than our last frame
+    full_clear: bool,
+    /// The frame on screen, kept only if its lines can be redrawn one by one
+    last_frame: Option<Frame>,
     output_writer: Option<Arc<Mutex<dyn AsyncWrite + Send + Unpin>>>,
     /// Reusable buffer for string operations to minimize allocations
-    render_buffer: String,
+    render_buffer: Vec<u8>,
 }
 
 impl Terminal {
@@ -388,13 +410,214 @@ impl Terminal {
         Ok(Self {
             raw_mode: false,
             alt_screen: false,
-            mouse_enabled: false,
+            mouse_motion: MouseMotion::None,
             focus_reporting: false,
+            bracketed_paste: false,
             cursor_visible: true,
+            full_clear: true,
+            last_frame: None,
             output_writer,
-            render_buffer: String::with_capacity(8192), // Pre-allocate 8KB buffer
+            render_buffer: Vec::with_capacity(8192), // Pre-allocate 8KB buffer
         })
     }
+
+    /// Fills `render_buffer` with what turns the screen into `content`. Returns
+    /// the frame to compare the next one with, if that is possible.
+    fn draw(&mut self, content: &str, size: Option<(u16, u16)>) -> Result<Option<Frame>, Error> {
+        self.render_buffer.clear();
+        let full_clear = std::mem::replace(&mut self.full_clear, false);
+        let last_frame = self.last_frame.take();
+        let content = match size {
+            Some((_, height)) => last_lines(content, height.into()),
+            None => content,
+        };
+
+        if let (Some(mut last), false) = (last_frame, full_clear) {
+            if Some(last.size) == size
+                && draw_changes(&mut self.render_buffer, &last.content, content, last.size.0)
+            {
+                last.content.clear(); // Keeps the allocation
+                last.content.push_str(content);
+                return Ok(Some(last));
+            }
+        }
+
+        if self.output_writer.is_none() && ansi_supported() {
+            // The last frame may have left a style open. It must not color this
+            // one, whose lines can stay on screen for many frames.
+            self.render_buffer.extend_from_slice(b"\x1b[0m");
+        }
+        if self.output_writer.is_some() {
+            self.render_buffer.extend_from_slice(if full_clear {
+                b"\x1b[H\x1b[2J".as_slice()
+            } else {
+                b"\x1b[2;1H\x1b[J\x1b[1;1H\x1b[2K"
+            });
+        } else if full_clear {
+            // `queue!` rather than raw escapes: on consoles without ANSI
+            // support crossterm calls the Windows API here instead.
+            queue!(self.render_buffer, MoveTo(0, 0), Clear(ClearType::All))?;
+        } else {
+            // Many terminals save the screen to the scrollback when all of
+            // it is cleared, so doing that every frame floods the history.
+            // Clearing down from the top left counts as all of it too,
+            // hence the first row on its own.
+            queue!(
+                self.render_buffer,
+                MoveTo(0, 1),
+                Clear(ClearType::FromCursorDown),
+                MoveTo(0, 0),
+                Clear(ClearType::CurrentLine)
+            )?;
+        }
+
+        // Raw mode does not translate newlines.
+        for (i, line) in content.split('\n').enumerate() {
+            if i > 0 {
+                self.render_buffer.extend_from_slice(b"\r\n");
+            }
+            self.render_buffer.extend_from_slice(line.as_bytes());
+        }
+
+        Ok(size
+            .filter(|&(width, _)| {
+                ansi_supported() && content.split('\n').all(|l| is_one_row(l, width))
+            })
+            .map(|size| Frame {
+                content: content.to_owned(),
+                size,
+            }))
+    }
+}
+
+/// A frame in which every line takes up exactly one row of the screen.
+struct Frame {
+    content: String,
+    size: (u16, u16),
+}
+
+/// Whether escape sequences can be written in the middle of a frame. Without
+/// ANSI support crossterm calls the Windows API at once, ahead of buffered text.
+fn ansi_supported() -> bool {
+    #[cfg(windows)]
+    return crossterm::ansi_support::supports_ansi();
+    #[cfg(not(windows))]
+    true
+}
+
+/// Writes the lines of `new` that differ from `old`, which is on screen. Leaves
+/// the cursor after the last line, where drawing the whole frame would.
+///
+/// Returns `false`, having written nothing, if that needs a whole frame.
+fn draw_changes(out: &mut Vec<u8>, old: &str, new: &str, width: u16) -> bool {
+    let old: Vec<&str> = old.split('\n').collect();
+    let new: Vec<&str> = new.split('\n').collect();
+    let changed = |row: usize| old.get(row) != Some(&new[row]);
+    // Unchanged lines were checked when they were first drawn.
+    if (0..new.len()).any(|row| changed(row) && !is_one_row(new[row], width)) {
+        return false;
+    }
+
+    // Clears before writing: after a line as wide as the screen the cursor is
+    // still on the last column, and clearing would erase what is there.
+    let draw_row = |out: &mut Vec<u8>, row: usize| {
+        out.extend_from_slice(format!("\x1b[{};1H\x1b[K{}", row + 1, new[row]).as_bytes());
+    };
+    let last = new.len() - 1;
+    // Restoring the cursor after a line that fills its row is not exact: some
+    // terminals put it on the last character instead of behind it.
+    let fills_row = !is_one_row(new[last], width.saturating_sub(1));
+    let draw_last = old.len() != new.len() || changed(last) || fills_row;
+    if !draw_last {
+        out.extend_from_slice(b"\x1b7"); // Save the cursor position
+    }
+    for row in (0..last).filter(|&row| changed(row)) {
+        draw_row(out, row);
+    }
+    if old.len() > new.len() {
+        out.extend_from_slice(format!("\x1b[{};1H\x1b[J", new.len() + 1).as_bytes());
+    }
+    if draw_last {
+        draw_row(out, last);
+    } else {
+        out.extend_from_slice(b"\x1b8"); // Restore it
+    }
+    true
+}
+
+/// Whether `line` certainly fits on one row and does not affect other rows.
+///
+/// Errs towards `false`, which only costs drawing the whole frame. So it knows
+/// text and styles, and rejects tabs, cursor movement, links and so on.
+fn is_one_row(line: &str, width: u16) -> bool {
+    let mut columns = 0;
+    let mut styles = 0;
+    let mut chars = line.chars();
+    while let Some(c) = chars.next() {
+        columns += match c {
+            '\x1b' => {
+                let rest = chars.as_str();
+                let Some(end) = rest.find(|c: char| c.is_ascii_alphabetic()) else {
+                    return false;
+                };
+                let (Some(params), b'm') = (rest[..end].strip_prefix('['), rest.as_bytes()[end])
+                else {
+                    return false;
+                };
+                styles = open_styles(styles, params);
+                chars = rest[end + 1..].chars();
+                0
+            }
+            c if c.is_control() => return false,
+            // Common narrow characters. Anything else may be two columns wide.
+            '\0'..='\u{10ff}'
+            | '\u{2000}'..='\u{22ff}' // Punctuation, arrows, math
+            | '\u{2500}'..='\u{25fc}' // Lines, blocks, shapes
+            | '\u{2800}'..='\u{28ff}' => 1, // Braille, used by spinners
+            _ => 2,
+        };
+    }
+    // A style left open would also color the rows below.
+    columns <= usize::from(width) && styles == 0
+}
+
+/// Applies the parameters of one `ESC [ ... m` to the set of open styles, which
+/// has one bit per kind of style. Bit 0 is for kinds only a full reset closes.
+fn open_styles(mut open: u32, params: &str) -> u32 {
+    let mut params = params.split(';');
+    while let Some(param) = params.next() {
+        // `4:3` is a variant of 4, and `38:5:1` a color in one parameter.
+        let (code, variant) = match param.split_once(':') {
+            Some((code, _)) => (code, true),
+            None => (param, false),
+        };
+        match code.parse().unwrap_or(0) {
+            0 => open = 0,
+            1 | 2 => open |= 1 << 2,
+            code @ 3..=9 => open |= 1 << if code == 6 { 5 } else { code },
+            21 => open |= 1 << 4, // Double underline
+            22 => open &= !(1 << 2),
+            code @ (23..=25 | 27..=29) => open &= !(1 << (code - 20)),
+            code @ (30..=38 | 90..=97 | 40..=48 | 100..=107) => {
+                let background = matches!(code, 40..=48 | 100..=107);
+                open |= 1 << if background { 11 } else { 10 };
+                if matches!(code, 38 | 48) && !variant {
+                    // The color's own numbers are not styles.
+                    let numbers = if params.next() == Some("2") { 3 } else { 1 };
+                    params.by_ref().take(numbers).for_each(drop);
+                }
+            }
+            39 => open &= !(1 << 10),
+            49 => open &= !(1 << 11),
+            58 if !variant => {
+                open |= 1;
+                let numbers = if params.next() == Some("2") { 3 } else { 1 };
+                params.by_ref().take(numbers).for_each(drop);
+            }
+            _ => open |= 1,
+        }
+    }
+    open
 }
 
 #[async_trait::async_trait]
@@ -406,11 +629,14 @@ impl TerminalInterface for Terminal {
         Ok(Self {
             raw_mode: false,
             alt_screen: false,
-            mouse_enabled: false,
+            mouse_motion: MouseMotion::None,
             focus_reporting: false,
+            bracketed_paste: false,
             cursor_visible: true,
+            full_clear: true,
+            last_frame: None,
             output_writer,
-            render_buffer: String::with_capacity(8192),
+            render_buffer: Vec::with_capacity(8192),
         })
     }
 
@@ -418,6 +644,7 @@ impl TerminalInterface for Terminal {
         if !self.raw_mode {
             terminal::enable_raw_mode()?;
             self.raw_mode = true;
+            self.full_clear = true;
         }
         Ok(())
     }
@@ -437,6 +664,7 @@ impl TerminalInterface for Terminal {
             execute!(io::stdout(), terminal::Clear(terminal::ClearType::All))?;
             io::stdout().flush()?;
             self.alt_screen = true;
+            self.full_clear = true;
         }
         Ok(())
     }
@@ -446,20 +674,35 @@ impl TerminalInterface for Terminal {
             execute!(io::stdout(), LeaveAlternateScreen)?;
             io::stdout().flush()?;
             self.alt_screen = false;
+            self.full_clear = true;
         }
         Ok(())
     }
 
     async fn enable_mouse(&mut self) -> Result<(), Error> {
-        if !self.mouse_enabled {
+        if !matches!(self.mouse_motion, MouseMotion::All) {
             execute!(io::stdout(), EnableMouseCapture)?;
-            self.mouse_enabled = true;
+            self.mouse_motion = MouseMotion::All;
         }
         Ok(())
     }
 
     async fn enable_mouse_cell_motion(&mut self) -> Result<(), Error> {
-        self.enable_mouse().await
+        // Crossterm reads the mouse through the Windows API there, which has no
+        // such mode.
+        #[cfg(windows)]
+        self.enable_mouse().await?;
+        // Crossterm only offers all motion (1003), so these are its sequences
+        // without that one. It goes first, since turning it off may turn off
+        // mouse reports altogether.
+        #[cfg(not(windows))]
+        if !matches!(self.mouse_motion, MouseMotion::Cell) {
+            let mut out = io::stdout().lock();
+            out.write_all(b"\x1b[?1003l\x1b[?1000h\x1b[?1002h\x1b[?1015h\x1b[?1006h")?;
+            out.flush()?;
+            self.mouse_motion = MouseMotion::Cell;
+        }
+        Ok(())
     }
 
     async fn enable_mouse_all_motion(&mut self) -> Result<(), Error> {
@@ -467,9 +710,9 @@ impl TerminalInterface for Terminal {
     }
 
     async fn disable_mouse(&mut self) -> Result<(), Error> {
-        if self.mouse_enabled {
+        if !matches!(self.mouse_motion, MouseMotion::None) {
             execute!(io::stdout(), DisableMouseCapture)?;
-            self.mouse_enabled = false;
+            self.mouse_motion = MouseMotion::None;
         }
         Ok(())
     }
@@ -491,12 +734,18 @@ impl TerminalInterface for Terminal {
     }
 
     async fn enable_bracketed_paste(&mut self) -> Result<(), Error> {
-        execute!(io::stdout(), EnableBracketedPaste)?;
+        if !self.bracketed_paste {
+            execute!(io::stdout(), EnableBracketedPaste)?;
+            self.bracketed_paste = true;
+        }
         Ok(())
     }
 
     async fn disable_bracketed_paste(&mut self) -> Result<(), Error> {
-        execute!(io::stdout(), DisableBracketedPaste)?;
+        if self.bracketed_paste {
+            execute!(io::stdout(), DisableBracketedPaste)?;
+            self.bracketed_paste = false;
+        }
         Ok(())
     }
 
@@ -517,66 +766,44 @@ impl TerminalInterface for Terminal {
     }
 
     async fn clear(&mut self) -> Result<(), Error> {
+        self.full_clear = true;
         execute!(io::stdout(), terminal::Clear(terminal::ClearType::All))?;
         Ok(())
     }
 
-    async fn render(&mut self, content: &str) -> Result<(), Error> {
-        use crossterm::cursor::MoveTo;
-        use crossterm::terminal::{Clear, ClearType};
+    async fn set_window_title(&mut self, title: &str) -> Result<(), Error> {
+        execute!(io::stdout(), terminal::SetTitle(title))?;
+        Ok(())
+    }
 
-        if let Some(writer) = &mut self.output_writer {
+    fn invalidate(&mut self) {
+        self.last_frame = None;
+    }
+
+    async fn render(&mut self, content: &str) -> Result<(), Error> {
+        // Only for stdout: the size says nothing about a custom writer.
+        let size = match self.output_writer {
+            Some(_) => None,
+            None => terminal::size().ok(),
+        };
+        // Build the whole frame first and write it once. Flushing the clear
+        // separately shows a blank screen between frames, which flickers.
+        let frame = self.draw(content, size)?;
+
+        if let Some(writer) = &self.output_writer {
             use tokio::io::AsyncWriteExt;
 
-            // Pre-allocate buffer for efficient rendering
-            self.render_buffer.clear();
-
-            // Reserve space for the clear sequence plus content
-            let estimated_size = 8 + content.len() + content.chars().filter(|&c| c == '\n').count();
-            self.render_buffer.reserve(estimated_size);
-
-            // Add clear sequence
-            self.render_buffer.push_str("\x1b[H\x1b[2J");
-
-            // Efficiently replace newlines by iterating through chars
-            for ch in content.chars() {
-                if ch == '\n' {
-                    self.render_buffer.push_str("\r\n");
-                } else {
-                    self.render_buffer.push(ch);
-                }
-            }
-
-            writer
-                .lock()
-                .await
-                .write_all(self.render_buffer.as_bytes())
-                .await?;
-            writer.lock().await.flush().await?;
+            // One lock for write and flush, so other holders cannot interleave.
+            let mut writer = writer.lock().await;
+            writer.write_all(&self.render_buffer).await?;
+            writer.flush().await?;
         } else {
-            // Move cursor to top-left and clear entire screen
-            execute!(io::stdout(), MoveTo(0, 0))?;
-            execute!(io::stdout(), Clear(ClearType::All))?;
-
-            // Pre-allocate buffer for efficient rendering
-            self.render_buffer.clear();
-
-            // Reserve space for content plus newline replacements
-            let estimated_size = content.len() + content.chars().filter(|&c| c == '\n').count();
-            self.render_buffer.reserve(estimated_size);
-
-            // Efficiently replace newlines by iterating through chars
-            for ch in content.chars() {
-                if ch == '\n' {
-                    self.render_buffer.push_str("\r\n");
-                } else {
-                    self.render_buffer.push(ch);
-                }
-            }
-
-            print!("{}", self.render_buffer);
-            io::stdout().flush()?;
+            let mut out = io::stdout().lock();
+            out.write_all(&self.render_buffer)?;
+            out.flush()?;
         }
+        // Only now: after a failed write the screen is unknown.
+        self.last_frame = frame;
         Ok(())
     }
 
@@ -586,16 +813,33 @@ impl TerminalInterface for Terminal {
     }
 }
 
+/// The last `height` lines of `content`, or all of it if `height` is 0.
+///
+/// Extra lines would scroll the screen on every frame. Dropping them from the
+/// top keeps what is visible the same, and is what Go does.
+fn last_lines(content: &str, height: usize) -> &str {
+    if height == 0 {
+        return content;
+    }
+    match content.rmatch_indices('\n').nth(height - 1) {
+        Some((newline, _)) => &content[newline + 1..],
+        None => content,
+    }
+}
+
 impl Drop for Terminal {
     fn drop(&mut self) {
         if !self.cursor_visible {
             let _ = execute!(io::stdout(), Show);
         }
-        if self.mouse_enabled {
+        if !matches!(self.mouse_motion, MouseMotion::None) {
             let _ = execute!(io::stdout(), DisableMouseCapture);
         }
         if self.focus_reporting {
             let _ = execute!(io::stdout(), DisableFocusChange);
+        }
+        if self.bracketed_paste {
+            let _ = execute!(io::stdout(), DisableBracketedPaste);
         }
         if self.alt_screen {
             let _ = execute!(io::stdout(), LeaveAlternateScreen);
@@ -704,12 +948,279 @@ impl TerminalInterface for DummyTerminal {
     async fn render(&mut self, content: &str) -> Result<(), Error> {
         if let Some(writer) = &mut self.output_writer {
             use tokio::io::AsyncWriteExt;
-            writer.lock().await.write_all(content.as_bytes()).await?;
-            writer.lock().await.flush().await?;
+            let mut writer = writer.lock().await;
+            writer.write_all(content.as_bytes()).await?;
+            writer.flush().await?;
         }
         Ok(())
     }
     fn size(&self) -> Result<(u16, u16), Error> {
         Ok((0, 0))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A tiny terminal: enough to check that drawing only the changes looks
+    /// the same as drawing every frame in full.
+    #[derive(Clone, PartialEq, Debug)]
+    struct Screen {
+        width: usize,
+        cells: Vec<Vec<(char, String)>>,
+        /// The column may equal `width`: the next character wraps.
+        cursor: (usize, usize),
+        saved: (usize, usize),
+        style: String,
+    }
+
+    impl Screen {
+        fn new(width: usize, height: usize) -> Self {
+            // Junk, so that a frame which relies on a blank screen fails.
+            Self {
+                width,
+                cells: vec![vec![('#', String::new()); width]; height],
+                cursor: (0, 0),
+                saved: (0, 0),
+                style: String::new(),
+            }
+        }
+
+        fn blank(&mut self, row: usize, from: usize) {
+            for cell in &mut self.cells[row][from.min(self.width - 1)..] {
+                *cell = (' ', String::new());
+            }
+        }
+
+        fn write(&mut self, bytes: &[u8]) {
+            let text = std::str::from_utf8(bytes).unwrap();
+            let height = self.cells.len();
+            let mut chars = text.chars();
+            while let Some(c) = chars.next() {
+                match c {
+                    '\r' => self.cursor.1 = 0,
+                    '\n' if self.cursor.0 + 1 < height => self.cursor.0 += 1,
+                    '\n' => {
+                        self.cells.remove(0);
+                        self.cells.push(vec![(' ', String::new()); self.width]);
+                    }
+                    '\x1b' => match chars.next().unwrap() {
+                        '7' => self.saved = self.cursor,
+                        // Like tmux, which forgets that the next character wraps.
+                        '8' => self.cursor = (self.saved.0, self.saved.1.min(self.width - 1)),
+                        '[' => {
+                            let rest = chars.as_str();
+                            let end = rest.find(|c: char| c.is_ascii_alphabetic()).unwrap();
+                            let params = &rest[..end];
+                            let (row, column) = self.cursor;
+                            match &rest[end..=end] {
+                                "H" => {
+                                    let mut at = params.split(';').map(|n| n.parse().unwrap_or(1));
+                                    let row: usize = at.next().unwrap_or(1);
+                                    assert!(row <= height, "row {row} is off the screen");
+                                    self.cursor = (row - 1, at.next().unwrap_or(1) - 1);
+                                }
+                                "K" if params == "2" => self.blank(row, 0),
+                                "K" => self.blank(row, column),
+                                "J" if params == "2" => (0..height).for_each(|r| self.blank(r, 0)),
+                                "J" => {
+                                    self.blank(row, column);
+                                    (row + 1..height).for_each(|r| self.blank(r, 0));
+                                }
+                                "m" if matches!(params, "" | "0") => self.style.clear(),
+                                "m" => self.style.push_str(&format!("[{params}]")),
+                                other => panic!("unexpected sequence {params}{other}"),
+                            }
+                            chars = rest[end + 1..].chars();
+                        }
+                        other => panic!("unexpected escape {other}"),
+                    },
+                    c => {
+                        let columns = if c == '世' { 2 } else { 1 };
+                        if self.cursor.1 + columns > self.width {
+                            self.write(b"\r\n");
+                        }
+                        let (row, column) = self.cursor;
+                        self.cells[row][column] = (c, self.style.clone());
+                        if columns == 2 {
+                            self.cells[row][column + 1] = ('_', self.style.clone());
+                        }
+                        self.cursor.1 += columns;
+                    }
+                }
+            }
+        }
+    }
+
+    const SIZE: (u16, u16) = (12, 5);
+
+    fn terminal() -> Terminal {
+        <Terminal as TerminalInterface>::new(None).unwrap()
+    }
+
+    /// Draws `view` like `render()` does, and returns the bytes.
+    fn frame(terminal: &mut Terminal, view: &str, size: (u16, u16)) -> Vec<u8> {
+        terminal.last_frame = terminal.draw(view, Some(size)).unwrap();
+        terminal.render_buffer.clone()
+    }
+
+    /// Checks each frame of a sequence against drawing it on a fresh screen.
+    fn assert_same_as_full_frames(views: &[&str]) {
+        let mut terminal_ = terminal();
+        let mut screen = Screen::new(SIZE.0.into(), SIZE.1.into());
+        for (i, view) in views.iter().enumerate() {
+            screen.write(&frame(&mut terminal_, view, SIZE));
+            let mut expected = Screen::new(SIZE.0.into(), SIZE.1.into());
+            expected.write(&frame(&mut terminal(), view, SIZE));
+            // Only the visible state counts.
+            expected.saved = screen.saved;
+            assert_eq!(screen, expected, "frame {i} of {views:?}");
+        }
+    }
+
+    #[test]
+    fn only_changed_lines_are_written() {
+        let mut t = terminal();
+        frame(&mut t, "one\ntwo\nthree", SIZE);
+        assert_eq!(
+            frame(&mut t, "one\n2\nthree", SIZE),
+            b"\x1b7\x1b[2;1H\x1b[K2\x1b8"
+        );
+        assert_eq!(frame(&mut t, "one\n2\n3", SIZE), b"\x1b[3;1H\x1b[K3");
+        assert_eq!(
+            frame(&mut t, "one\n2", SIZE),
+            b"\x1b[3;1H\x1b[J\x1b[2;1H\x1b[K2"
+        );
+    }
+
+    #[test]
+    fn a_resize_or_other_output_forces_a_whole_frame() {
+        let is_whole = |bytes: &[u8]| bytes.ends_with(b"one\r\ntwo");
+        let mut t = terminal();
+        assert!(is_whole(&frame(&mut t, "one\ntwo", SIZE)));
+        assert!(!is_whole(&frame(&mut t, "one\ntwo", SIZE)));
+        assert!(is_whole(&frame(&mut t, "one\ntwo", (20, 5))));
+        // Resized back and forth: the size alone does not show it.
+        t.invalidate();
+        assert!(is_whole(&frame(&mut t, "one\ntwo", (20, 5))));
+        t.full_clear = true;
+        assert!(is_whole(&frame(&mut t, "one\ntwo", (20, 5))));
+    }
+
+    #[test]
+    fn hand_picked_sequences_look_like_full_frames() {
+        let full = "123456789012"; // Exactly as wide as the screen
+        let long = "1234567890123456"; // Wraps, which moves the rows below
+        let red = "\x1b[31mred\nstill\x1b[0m"; // Spans two lines
+        for views in [
+            &["a\nb\nc", "a\nB\nc", "a\nB\nc\nd", "x"][..],
+            &["a\nb\n", "a\nb", "", "\n\n", "a"],
+            &[
+                &format!("{full}\nb\n{full}"),
+                &format!("{full}\nB\n{full}"),
+                full,
+            ],
+            &[
+                "a\nb\nc",
+                &format!("{long}\nb\nc"),
+                &format!("{long}\nb\nC"),
+                "a\nb\nc",
+            ],
+            &[
+                &format!("a\n{red}\nz"),
+                &format!("b\n{red}\nz"),
+                "b\nred\nstill\nz",
+            ],
+            &["1\n2\n3\n4\n5\n6\n7", "1\n2\n3\n4\n5\n6\n8", "1\n2"],
+            &[
+                "世世世世世世\nb",
+                "世世世世世世\nc",
+                "世世世世世世世\nc",
+                "a\nc",
+            ],
+        ] {
+            assert_same_as_full_frames(views);
+        }
+    }
+
+    #[test]
+    fn random_sequences_look_like_full_frames() {
+        let lines = [
+            "",
+            "short",
+            "123456789012",
+            "1234567890123",
+            "世世世",
+            "世世世世世世世",
+            "\x1b[1;31mred\x1b[0m",
+            "\x1b[42mleft open",
+            "plain\x1b[0m",
+        ];
+        let mut seed = 1u64;
+        let mut random = |n: usize| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+            (seed >> 33) as usize % n
+        };
+        for _ in 0..500 {
+            let mut view: Vec<&str> = vec![""; 1 + random(7)];
+            let views: Vec<String> = (0..12)
+                .map(|_| {
+                    if random(4) == 0 {
+                        view.resize(1 + random(7), "new");
+                    }
+                    let row = random(view.len());
+                    // Mostly lines that fit, so that most frames are partial.
+                    let choices = if random(4) == 0 { lines.len() } else { 3 };
+                    view[row] = lines[random(choices)];
+                    view.join("\n")
+                })
+                .collect();
+            assert_same_as_full_frames(&views.iter().map(String::as_str).collect::<Vec<_>>());
+        }
+    }
+
+    #[test]
+    fn is_one_row_only_accepts_self_contained_lines() {
+        for ok in [
+            "",
+            "123456789012",
+            "────────────",
+            "\x1b[38;5;1mred\x1b[39m",
+            "\x1b[1;38;2;0;0;0;48;5;22mx\x1b[22;39;49m",
+            "\x1b[4:3mcurly\x1b[24m",
+            "\x1b[38:5:1mred\x1b[m",
+            "\x1b[1mbold\x1b[31mred\x1b[0m",
+        ] {
+            assert!(is_one_row(ok, 12), "{ok:?}");
+        }
+        for not_ok in [
+            "1234567890123",
+            "世世世世世世世",
+            "a\tb",
+            "a\rb",
+            "\x1b[31mred",
+            "\x1b[31mred\x1b[49m",
+            "\x1b[1;31mred\x1b[39m",
+            "\x1b[38;5;0mblack",
+            "\x1b[38;2;0;0;0mblack",
+            "\x1b[53moverlined\x1b[39m",
+            "\x1b[2Aup",
+            "\x1b]8;;http://m\x07link\x1b]8;;\x07",
+            "\x1b",
+        ] {
+            assert!(!is_one_row(not_ok, 12), "{not_ok:?}");
+        }
+    }
+
+    #[test]
+    fn last_lines_drops_from_the_top() {
+        assert_eq!(last_lines("a\nb\nc", 2), "b\nc");
+        assert_eq!(last_lines("a\nb\nc", 3), "a\nb\nc");
+        assert_eq!(last_lines("a\nb\nc", 9), "a\nb\nc");
+        // The cursor ends on the empty last line, so it takes up a row too.
+        assert_eq!(last_lines("a\nb\n", 2), "b\n");
+        assert_eq!(last_lines("", 1), "");
+        assert_eq!(last_lines("a\nb", 0), "a\nb");
     }
 }

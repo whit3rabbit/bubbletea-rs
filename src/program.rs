@@ -8,23 +8,23 @@ use crate::{
     Error, InputHandler, InputSource, Model, Msg, QuitMsg, Terminal, TerminalInterface,
     WindowSizeMsg,
 };
-use futures::{future::FutureExt, select};
+use std::any::Any;
+use std::collections::VecDeque;
 use std::marker::PhantomData;
-use std::panic;
-use std::sync::OnceLock;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::time::Duration;
 use tokio::sync::mpsc;
-
-type PanicHook = Box<dyn Fn(&panic::PanicHookInfo<'_>) + Send + Sync + 'static>;
-static ORIGINAL_PANIC_HOOK: OnceLock<PanicHook> = OnceLock::new();
+use tokio::time::Instant;
 
 /// Defines the different modes for mouse motion reporting.
 #[derive(Debug, Clone, Copy)]
 pub enum MouseMotion {
     /// No mouse motion events are reported.
     None,
-    /// Mouse motion events are reported when the mouse moves over a different cell.
+    /// Mouse motion events are reported from cell to cell while a button is held.
+    /// On Windows this is the same as `All`.
     Cell,
-    /// Mouse motion events are reported for every pixel movement.
+    /// All mouse motion events are reported, including hovering.
     All,
 }
 
@@ -34,6 +34,166 @@ use tokio::io::AsyncWrite;
 use tokio::sync::Mutex;
 use tokio::task::JoinSet;
 use tokio_util::sync::CancellationToken;
+
+/// Turns a caught panic payload into the documented error.
+fn program_panic(payload: Box<dyn Any + Send>) -> Error {
+    let msg = if let Some(s) = payload.downcast_ref::<&str>() {
+        s.to_string()
+    } else if let Some(s) = payload.downcast_ref::<String>() {
+        s.clone()
+    } else {
+        "<unknown panic>".to_string()
+    };
+    Error::ProgramPanic(msg)
+}
+
+/// Runs user code, converting a panic into an error when `catch` is set.
+fn guard<T>(catch: bool, f: impl FnOnce() -> T) -> Result<T, Error> {
+    if catch {
+        catch_unwind(AssertUnwindSafe(f)).map_err(program_panic)
+    } else {
+        Ok(f())
+    }
+}
+
+/// Stops the process group, as Ctrl+Z does in a cooked terminal, and returns
+/// once it has been resumed.
+#[cfg(unix)]
+async fn stop_until_continued() {
+    use tokio::signal::unix::{signal, SignalKind};
+
+    // Listen before stopping, or the SIGCONT could be missed.
+    let Ok(mut resumed) = signal(SignalKind::from_raw(libc::SIGCONT)) else {
+        return;
+    };
+    // The whole group (pid 0), not just this process: under a wrapper such as
+    // `cargo run` the shell only takes over once the wrapper stops as well.
+    // SAFETY: kill() takes no pointers and has no memory-safety preconditions.
+    if unsafe { libc::kill(0, libc::SIGTSTP) } != 0 {
+        return;
+    }
+    // The kernel ignores SIGTSTP for orphaned process groups (no shell to
+    // resume them), so no SIGCONT would ever arrive. Give up instead of hanging.
+    let _ = tokio::time::timeout(Duration::from_millis(500), resumed.recv()).await;
+}
+
+/// Resolves to the message for the next termination signal.
+///
+/// The event loop keeps one of these alive across iterations. Creating a new
+/// listener per iteration would miss signals that arrive during `update`.
+async fn shutdown_signal(enabled: bool) -> Msg {
+    if enabled {
+        // SIGTERM's default action kills the process without restoring the
+        // terminal, so treat it as a quit request like Go's Bubble Tea does.
+        #[cfg(unix)]
+        if let Ok(mut term) =
+            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        {
+            tokio::select! {
+                _ = term.recv() => return Box::new(QuitMsg),
+                Ok(()) = tokio::signal::ctrl_c() => return Box::new(crate::InterruptMsg),
+            }
+        }
+        #[cfg(not(unix))]
+        if tokio::signal::ctrl_c().await.is_ok() {
+            return Box::new(crate::InterruptMsg);
+        }
+    }
+    std::future::pending().await
+}
+
+/// How an attempt to draw a frame ended.
+enum Draw {
+    Done,
+    /// The writer is stuck, and the external token was cancelled.
+    Cancelled,
+    /// The writer is stuck, and this signal arrived.
+    Signal(Msg),
+}
+
+/// Waits for `frame` to be written, but not once the program is asked to stop. A
+/// writer that is stuck, such as a dead connection, would block that forever.
+async fn draw_unless_stopped(
+    frame: impl std::future::Future<Output = Result<(), Error>>,
+    external_cancel: &Option<CancellationToken>,
+    signal: std::pin::Pin<&mut impl std::future::Future<Output = Msg>>,
+) -> Result<Draw, Error> {
+    // Enough for a writer that is merely slow to finish the frame.
+    const GRACE: Duration = Duration::from_millis(500);
+    tokio::select! {
+        biased;
+        drawn = frame => drawn.map(|()| Draw::Done),
+        _ = async {
+            cancelled(external_cancel).await;
+            tokio::time::sleep(GRACE).await;
+        } => Ok(Draw::Cancelled),
+        msg = signal => Ok(Draw::Signal(msg)),
+    }
+}
+
+/// Resolves when the token is cancelled. Never without a token.
+async fn cancelled(token: &Option<CancellationToken>) {
+    match token {
+        Some(token) => token.cancelled().await,
+        None => std::future::pending().await,
+    }
+}
+
+/// Queues `msg` for the event loop. Runs the commands of a batch or a sequence
+/// first, and returns once they are done and their messages are queued.
+fn deliver(
+    msg: Msg,
+    event_tx: crate::event::EventSender,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>> {
+    use crate::event::{BatchCmdMsg, BatchMsgInternal, SequenceMsg};
+
+    Box::pin(async move {
+        let msg = match msg.downcast::<SequenceMsg>() {
+            Ok(sequence) => {
+                for cmd in sequence.0 {
+                    if let Some(msg) = cmd.await {
+                        deliver(msg, event_tx.clone()).await;
+                    }
+                }
+                return;
+            }
+            Err(msg) => msg,
+        };
+        let msg = match msg.downcast::<BatchMsgInternal>() {
+            Ok(batch) => {
+                for msg in batch.messages {
+                    deliver(msg, event_tx.clone()).await;
+                }
+                return;
+            }
+            Err(msg) => msg,
+        };
+        let msg = match msg.downcast::<BatchCmdMsg>() {
+            Ok(batch) => {
+                // Dropped, and so aborted, together with the sequence.
+                let mut tasks = JoinSet::new();
+                for cmd in batch.0 {
+                    let event_tx = event_tx.clone();
+                    tasks.spawn(async move {
+                        if let Some(msg) = cmd.await {
+                            deliver(msg, event_tx).await;
+                        }
+                    });
+                }
+                while let Some(joined) = tasks.join_next().await {
+                    match joined {
+                        // Reported like a panic in any other command.
+                        Err(err) if err.is_panic() => std::panic::resume_unwind(err.into_panic()),
+                        _ => {}
+                    }
+                }
+                return;
+            }
+            Err(msg) => msg,
+        };
+        let _ = event_tx.send_wait(msg).await;
+    })
+}
 
 /// Alias for a model-aware message filter function used throughout Program.
 ///
@@ -364,13 +524,15 @@ pub struct Program<M: Model> {
     /// Active timer handles for cancellation
     active_timers: HashMap<u64, CancellationToken>,
     /// Set of spawned tasks that can be cancelled on shutdown
-    task_set: JoinSet<()>,
+    task_set: JoinSet<Result<(), Error>>,
     /// Cancellation token for coordinated shutdown
     shutdown_token: CancellationToken,
     /// Memory usage monitor (optional)
     memory_monitor: Option<crate::memory::MemoryMonitor>,
     /// Optional model-aware message filter
     message_filter: Option<MessageFilter<M>>,
+    /// Whether the model asked for a visible cursor, so resuming keeps it.
+    cursor_visible: bool,
     _phantom: PhantomData<M>,
 }
 
@@ -445,6 +607,7 @@ impl<M: Model> Program<M> {
             shutdown_token: CancellationToken::new(),
             memory_monitor,
             message_filter,
+            cursor_visible: false,
             _phantom: PhantomData,
         })
     }
@@ -460,28 +623,6 @@ impl<M: Model> Program<M> {
     /// A `Result` containing the final `Model` state or an `Error` if the program
     /// terminates abnormally.
     pub async fn run(mut self) -> Result<M, Error> {
-        // Set up panic hook
-        if self.config.catch_panics {
-            let event_tx = self.event_tx.clone();
-            ORIGINAL_PANIC_HOOK.get_or_init(|| panic::take_hook());
-
-            panic::set_hook(Box::new(move |panic_info| {
-                let payload = if let Some(s) = panic_info.payload().downcast_ref::<&str>() {
-                    s.to_string()
-                } else if let Some(s) = panic_info.payload().downcast_ref::<String>() {
-                    s.clone()
-                } else {
-                    "<unknown panic>".to_string()
-                };
-                let _ = event_tx.send(Box::new(crate::Error::ProgramPanic(payload)) as Msg);
-
-                // Call the original hook if it exists
-                if let Some(hook) = ORIGINAL_PANIC_HOOK.get() {
-                    hook(panic_info);
-                }
-            }));
-        }
-
         // Setup terminal
         if let Some(terminal) = &mut self.terminal {
             terminal.enter_raw_mode().await?;
@@ -502,7 +643,8 @@ impl<M: Model> Program<M> {
             terminal.hide_cursor().await?;
         }
 
-        let (mut model, mut cmd) = M::init();
+        let catch = self.config.catch_panics;
+        let (mut model, mut cmd) = guard(catch, M::init)?;
 
         // Setup input handling - either terminal input or custom input source
         if self.terminal.is_some() || self.config.input_source.is_some() {
@@ -521,259 +663,453 @@ impl<M: Model> Program<M> {
 
             self.task_set.spawn(async move {
                 tokio::select! {
-                    _ = shutdown_token.cancelled() => {
-                        // Shutdown requested
-                    }
-                    _ = input_handler.run() => {
-                        // Input handler completed
-                    }
+                    _ = shutdown_token.cancelled() => Ok(()),
+                    // A read error ends the program: without input the user
+                    // would have no way to quit.
+                    result = input_handler.run() => result,
                 }
             });
         }
 
-        let result = 'main_loop: loop {
+        let signal_handler = self.config.signal_handler;
+        let mut signal = std::pin::pin!(shutdown_signal(signal_handler));
+        let external_cancel = self.config.cancellation_token.clone();
+
+        // Same limits as Go: 60 by default, at most 120.
+        let fps = match self.config.fps {
+            0 => 60,
+            fps => fps.min(120),
+        };
+        let frame = Duration::from_secs(1) / fps;
+        let mut next_frame = Instant::now();
+        // Starts dirty so the first view shows without waiting for a message.
+        let mut dirty = true;
+        let mut last_view: Option<String> = None;
+        // Whether the last frame was given up because the writer is stuck.
+        let mut stuck = false;
+
+        // Messages produced by the loop itself. They bypass the channel, which
+        // may be full, and run before anything queued there.
+        let mut pending: VecDeque<Msg> = VecDeque::new();
+        // Like Go, tell the model the size before the first frame. A custom
+        // writer has no size we could know.
+        if self.config.output_writer.is_none() {
+            pending.push_back(Box::new(RequestWindowSizeMsg));
+        }
+
+        let mut result = loop {
             if let Some(c) = cmd.take() {
-                let event_tx = self.event_tx.clone();
-                let shutdown_token = self.shutdown_token.clone();
-
-                // Update memory monitoring
-                if let Some(ref monitor) = self.memory_monitor {
-                    monitor.task_spawned();
-                }
-
-                self.task_set.spawn(async move {
-                    tokio::select! {
-                        _ = shutdown_token.cancelled() => {
-                            // Shutdown requested, don't process command
-                        }
-                        result = c => {
-                            if let Some(msg) = result {
-                                let _ = event_tx.send(msg);
-                            }
-                        }
-                    }
-                });
+                self.spawn_cmd(c);
             }
 
-            select! {
-                _ = self.config.cancellation_token.as_ref().map_or(futures::future::pending().left_future(), |token| token.cancelled().right_future()).fuse() => {
-                    break Ok(model); // External cancellation
+            // Release finished tasks. A JoinSet holds each one until it is joined.
+            if let Err(err) = self.reap_tasks() {
+                break Err(err);
+            }
+
+            if dirty && pending.is_empty() && Instant::now() >= next_frame {
+                let drawing = self.render(&model, &mut last_view);
+                match draw_unless_stopped(drawing, &external_cancel, signal.as_mut()).await {
+                    Ok(Draw::Done) => {
+                        dirty = false;
+                        stuck = false;
+                        next_frame = Instant::now() + frame;
+                    }
+                    Ok(Draw::Cancelled) => {
+                        stuck = true;
+                        break Ok(());
+                    }
+                    Ok(Draw::Signal(msg)) => {
+                        stuck = true;
+                        signal.set(shutdown_signal(signal_handler));
+                        pending.push_back(msg);
+                    }
+                    Err(err) => break Err(err),
                 }
-                event = self.event_rx.recv().fuse() => {
-                    if let Some(mut msg) = event {
-                        // KillMsg triggers immediate termination without touching the model
-                        if msg.downcast_ref::<KillMsg>().is_some() {
-                            break Err(Error::ProgramKilled);
+            }
+
+            let mut msg = if let Some(msg) = pending.pop_front() {
+                msg
+            } else {
+                tokio::select! {
+                    _ = cancelled(&external_cancel) => break Ok(()),
+                    msg = &mut signal => {
+                        signal.set(shutdown_signal(signal_handler));
+                        msg
+                    }
+                    Some(joined) = self.task_set.join_next() => {
+                        if let Err(err) = self.task_finished(joined) {
+                            break Err(err);
                         }
-                        if let Some(filter_fn) = &self.message_filter {
-                            if let Some(filtered_msg) = filter_fn(&model, msg) {
-                                msg = filtered_msg;
-                            } else {
-                                continue; // Message was filtered out
-                            }
+                        continue;
+                    }
+                    _ = tokio::time::sleep_until(next_frame), if dirty => continue,
+                    msg = self.event_rx.recv() => match msg {
+                        Some(msg) => msg,
+                        None => break Err(Error::ChannelReceive),
+                    },
+                }
+            };
+
+            // KillMsg triggers immediate termination without touching the model
+            if msg.is::<KillMsg>() {
+                break Err(Error::ProgramKilled);
+            }
+            if let Some(filter_fn) = &self.message_filter {
+                match guard(catch, || filter_fn(&model, msg)) {
+                    Ok(Some(filtered_msg)) => msg = filtered_msg,
+                    Ok(None) => continue, // Message was filtered out
+                    Err(err) => break Err(err),
+                }
+                // If the filter produced a KillMsg, terminate immediately
+                if msg.is::<KillMsg>() {
+                    break Err(Error::ProgramKilled);
+                }
+            }
+
+            // Messages the runtime consumes; the model never sees these.
+            msg = match msg.downcast::<crate::event::EveryMsgInternal>() {
+                Ok(every_msg) => {
+                    self.spawn_timer(*every_msg);
+                    continue;
+                }
+                Err(msg) => msg,
+            };
+            msg = match msg.downcast::<crate::event::BatchCmdMsg>() {
+                Ok(batch) => {
+                    // Spawn all commands concurrently without waiting
+                    for c in batch.0 {
+                        self.spawn_cmd(c);
+                    }
+                    continue;
+                }
+                Err(msg) => msg,
+            };
+            if msg.is::<crate::event::SequenceMsg>() {
+                self.spawn_task(deliver(msg, self.event_tx.clone()));
+                continue;
+            }
+            msg = match msg.downcast::<crate::event::BatchMsgInternal>() {
+                Ok(batch) => {
+                    // Requeue in order rather than calling update() directly, so
+                    // runtime messages inside a sequence are handled too.
+                    for item in batch.messages.into_iter().rev() {
+                        pending.push_front(item);
+                    }
+                    continue;
+                }
+                Err(msg) => msg,
+            };
+            if msg.is::<crate::event::ClearScreenMsg>() {
+                if let Some(terminal) = &mut self.terminal {
+                    let _ = terminal.clear().await;
+                }
+                last_view = None;
+                dirty = true;
+                continue;
+            }
+            if let Some(cancel_msg) = msg.downcast_ref::<crate::event::CancelTimerMsg>() {
+                if let Some(token) = self.active_timers.remove(&cancel_msg.timer_id) {
+                    token.cancel();
+                    if let Some(ref monitor) = self.memory_monitor {
+                        monitor.timer_removed();
+                    }
+                }
+                continue;
+            }
+            if msg.is::<crate::event::CancelAllTimersMsg>() {
+                for (_, token) in self.active_timers.drain() {
+                    token.cancel();
+                    if let Some(ref monitor) = self.memory_monitor {
+                        monitor.timer_removed();
+                    }
+                }
+                continue;
+            }
+            if msg.is::<RequestWindowSizeMsg>() {
+                if let Some((width, height)) = self
+                    .terminal
+                    .as_ref()
+                    .and_then(|terminal| terminal.size().ok())
+                    // Some pseudo-terminals never set a size and report zero.
+                    .filter(|&(width, height)| width > 0 && height > 0)
+                {
+                    pending.push_front(Box::new(WindowSizeMsg { width, height }));
+                }
+                continue;
+            }
+
+            if msg.is::<crate::SuspendMsg>() {
+                // Show the frame the model prepared for being suspended.
+                if dirty {
+                    let drawing = self.render(&model, &mut last_view);
+                    match draw_unless_stopped(drawing, &external_cancel, signal.as_mut()).await {
+                        Ok(Draw::Done) => {}
+                        Ok(Draw::Cancelled) => {
+                            stuck = true;
+                            break Ok(());
                         }
-                        // If the filter produced a KillMsg, terminate immediately
-                        if msg.downcast_ref::<KillMsg>().is_some() {
-                            break Err(Error::ProgramKilled);
-                        }
-                        // Check for special internal messages
-                        let mut should_quit = false;
-                        let mut should_interrupt = false;
-
-                        // Handle special internal messages that need to consume the message
-                        if msg.is::<crate::event::ClearScreenMsg>() {
-                            if let Some(terminal) = &mut self.terminal {
-                                let _ = terminal.clear().await;
-                            }
-                            continue; // handled; don't pass to the model
-                        } else if msg.is::<crate::event::EnterAltScreenMsg>() {
-                            if let Some(terminal) = &mut self.terminal {
-                                let _ = terminal.enter_alt_screen().await;
-                            }
-                            // Intentionally do not continue; allow render below to redraw view
-                        } else if msg.is::<crate::event::ExitAltScreenMsg>() {
-                            if let Some(terminal) = &mut self.terminal {
-                                let _ = terminal.exit_alt_screen().await;
-                            }
-                            // Intentionally do not continue; allow render below to redraw view
-                        } else if msg.is::<crate::event::EveryMsgInternal>() {
-                            // We need to consume the message to get ownership of the function
-                            if let Ok(every_msg) = msg.downcast::<crate::event::EveryMsgInternal>() {
-                                let duration = every_msg.duration;
-                                let func = every_msg.func;
-                                let cancellation_token = every_msg.cancellation_token.clone();
-                                let timer_id = every_msg.timer_id;
-                                let event_tx = self.event_tx.clone();
-
-                                // Store the cancellation token for this timer
-                                self.active_timers.insert(timer_id, cancellation_token.clone());
-
-                                // Update memory monitoring
-                                if let Some(ref monitor) = self.memory_monitor {
-                                    monitor.timer_added();
-                                }
-
-                                tokio::spawn(async move {
-                                    let mut ticker = tokio::time::interval(duration);
-                                    ticker.tick().await; // First tick completes immediately
-
-                                    loop {
-                                        tokio::select! {
-                                            _ = cancellation_token.cancelled() => {
-                                                // Timer was cancelled
-                                                break;
-                                            }
-                                            _ = ticker.tick() => {
-                                                let msg = func(duration);
-                                                if event_tx.send(msg).is_err() {
-                                                    break; // Receiver dropped
-                                                }
-                                            }
-                                        }
-                                    }
-                                });
-                                continue; // Don't pass this to the model
-                            }
-                        } else if msg.is::<crate::event::BatchCmdMsg>() {
-                            // Handle BatchCmdMsg: spawn all commands concurrently without waiting
-                            if let Ok(batch_cmd_msg) = msg.downcast::<crate::event::BatchCmdMsg>() {
-                                for c in batch_cmd_msg.0 {
-                                    let event_tx = self.event_tx.clone();
-                                    let shutdown_token = self.shutdown_token.clone();
-                                    if let Some(ref monitor) = self.memory_monitor {
-                                        monitor.task_spawned();
-                                    }
-                                    self.task_set.spawn(async move {
-                                        tokio::select! {
-                                            _ = shutdown_token.cancelled() => {
-                                                // Shutdown requested, don't process command
-                                            }
-                                            result = c => {
-                                                if let Some(msg) = result {
-                                                    let _ = event_tx.send(msg);
-                                                }
-                                            }
-                                        }
-                                    });
-                                }
-                            }
-                            continue; // We've handled the batch, don't pass it to the model
-                        } else if msg.is::<crate::event::BatchMsgInternal>() {
-                            if let Ok(batch_msg) = msg.downcast::<crate::event::BatchMsgInternal>() {
-                                // Process each message in the batch and accumulate resulting cmds
-                                let mut next_cmds: Vec<crate::command::Cmd> = Vec::new();
-                                for batch_item in batch_msg.messages {
-                                    if batch_item.downcast_ref::<KillMsg>().is_some() {
-                                        // Immediate termination
-                                        break 'main_loop Err(Error::ProgramKilled);
-                                    }
-                                    if batch_item.downcast_ref::<QuitMsg>().is_some() {
-                                        should_quit = true;
-                                    }
-                                    if batch_item.downcast_ref::<crate::InterruptMsg>().is_some() {
-                                        should_interrupt = true;
-                                    }
-                                    if let Some(new_cmd) = model.update(batch_item) {
-                                        next_cmds.push(new_cmd);
-                                    }
-                                }
-                                if !next_cmds.is_empty() {
-                                    cmd = Some(crate::command::batch(next_cmds));
-                                }
-                            }
-                        } else if msg.is::<crate::event::CancelTimerMsg>() {
-                            if let Ok(cancel_msg) = msg.downcast::<crate::event::CancelTimerMsg>() {
-                                if let Some(token) = self.active_timers.remove(&cancel_msg.timer_id) {
-                                    token.cancel();
-                                    // Update memory monitoring
-                                    if let Some(ref monitor) = self.memory_monitor {
-                                        monitor.timer_removed();
-                                    }
-                                }
-                                continue; // Don't pass this to the model
-                            }
-                        } else if msg.is::<crate::event::CancelAllTimersMsg>() {
-                            // Cancel all active timers
-                            let timer_count = self.active_timers.len();
-                            for (_, token) in self.active_timers.drain() {
-                                token.cancel();
-                            }
-                            // Update memory monitoring
-                            if let Some(ref monitor) = self.memory_monitor {
-                                for _ in 0..timer_count {
-                                    monitor.timer_removed();
-                                }
-                            }
-                            continue; // Don't pass this to the model
-                        } else if msg.is::<RequestWindowSizeMsg>() {
-                            if let Some((width, height)) = self
-                                .terminal
-                                .as_ref()
-                                .and_then(|terminal| terminal.size().ok())
-                            {
-                                let _ = self
-                                    .event_tx
-                                    .send(Box::new(WindowSizeMsg { width, height }) as Msg);
-                            }
+                        Ok(Draw::Signal(signal_msg)) => {
+                            // Being stopped matters more than being suspended.
+                            stuck = true;
+                            signal.set(shutdown_signal(signal_handler));
+                            pending.push_back(signal_msg);
                             continue;
-                        } else {
-                            // Handle regular messages
-                            let is_quit = msg.downcast_ref::<QuitMsg>().is_some();
-                            let is_interrupt = msg.downcast_ref::<crate::InterruptMsg>().is_some();
-                            cmd = model.update(msg);
-                            if is_quit {
-                                should_quit = true;
-                            }
-                            if is_interrupt {
-                                should_interrupt = true;
-                            }
+                        }
+                        Err(err) => break Err(err),
+                    }
+                }
+                if let Err(err) = self.suspend().await {
+                    break Err(err);
+                }
+                last_view = None;
+                // The model sees SuspendMsg, then ResumeMsg, then the size: a
+                // stopped process is not told about resizes.
+                pending.push_front(Box::new(RequestWindowSizeMsg));
+                pending.push_front(Box::new(crate::ResumeMsg));
+            }
 
-                            // Update memory monitoring
-                            if let Some(ref monitor) = self.memory_monitor {
-                                monitor.message_processed();
-                            }
-                        }
-                        if should_quit {
-                            break Ok(model);
-                        }
-                        if should_interrupt {
-                            break Err(Error::Interrupted);
-                        }
-                        if let Some(terminal) = &mut self.terminal {
-                            let view = model.view();
-                            terminal.render(&view).await?;
-                        }
-                    } else {
-                        break Err(Error::ChannelReceive);
-                    }
+            // Messages that change the terminal and are also passed to the model.
+            let (returned, invalidated) = self.apply_terminal_msg(msg).await;
+            msg = returned;
+            if invalidated || msg.is::<WindowSizeMsg>() {
+                last_view = None; // The screen no longer matches the last frame
+                if let Some(terminal) = &mut self.terminal {
+                    terminal.invalidate();
                 }
-                _ = async {
-                    if self.config.signal_handler {
-                        tokio::signal::ctrl_c().await.ok();
-                    } else {
-                        futures::future::pending::<()>().await;
-                    }
-                }.fuse() => {
-                    let _ = self.event_tx.send(Box::new(crate::InterruptMsg));
-                }
+            }
+
+            let is_quit = msg.is::<QuitMsg>();
+            let is_interrupt = msg.is::<crate::InterruptMsg>();
+            match guard(catch, || model.update(msg)) {
+                Ok(next) => cmd = next,
+                Err(err) => break Err(err),
+            }
+            dirty = true;
+            if let Some(ref monitor) = self.memory_monitor {
+                monitor.message_processed();
+            }
+            if is_quit {
+                break Ok(());
+            }
+            if is_interrupt {
+                break Err(Error::Interrupted);
             }
         };
+
+        // A frame may still be waiting for its slot; show the final state.
+        if result.is_ok() && dirty && !stuck {
+            let drawing = self.render(&model, &mut last_view);
+            result = draw_unless_stopped(drawing, &external_cancel, signal.as_mut())
+                .await
+                .map(|_| ());
+        }
 
         // Restore terminal state on exit
         if let Some(terminal) = &mut self.terminal {
             let _ = terminal.show_cursor().await;
             let _ = terminal.disable_mouse().await;
             let _ = terminal.disable_focus_reporting().await;
-            if self.config.alt_screen {
-                let _ = terminal.exit_alt_screen().await;
-            }
+            let _ = terminal.disable_bracketed_paste().await;
+            // No-op unless active. A command may have entered it at runtime.
+            let _ = terminal.exit_alt_screen().await;
             let _ = terminal.exit_raw_mode().await;
         }
 
         // Cleanup: cancel all tasks and wait for them to complete
         self.cleanup_tasks().await;
 
-        result
+        result.map(|()| model)
+    }
+
+    /// Hands the terminal back to the shell and stops until resumed.
+    ///
+    /// Job control does not exist on Windows, so there this returns at once and
+    /// the model gets its `ResumeMsg` immediately.
+    async fn suspend(&mut self) -> Result<(), Error> {
+        #[cfg(unix)]
+        {
+            self.release_terminal().await?;
+            stop_until_continued().await;
+            self.restore_terminal().await?;
+        }
+        Ok(())
+    }
+
+    /// Runs a command on its own task and queues the message it produces.
+    fn spawn_cmd(&mut self, cmd: crate::Cmd) {
+        let event_tx = self.event_tx.clone();
+        self.spawn_task(async move {
+            if let Some(msg) = cmd.await {
+                let _ = event_tx.send_wait(msg).await;
+            }
+        });
+    }
+
+    /// Runs `task` until it is done or the program ends.
+    fn spawn_task(&mut self, task: impl std::future::Future<Output = ()> + Send + 'static) {
+        let shutdown_token = self.shutdown_token.clone();
+        if let Some(ref monitor) = self.memory_monitor {
+            monitor.task_spawned();
+        }
+        self.task_set.spawn(async move {
+            tokio::select! {
+                _ = shutdown_token.cancelled() => {}
+                // This includes sending the messages: with a full queue that would
+                // block shutdown, because nothing drains the queue by then.
+                _ = task => {}
+            }
+            Ok(())
+        });
+    }
+
+    /// Starts a repeating timer that runs until it is cancelled or the program ends.
+    fn spawn_timer(&mut self, every: crate::event::EveryMsgInternal) {
+        let crate::event::EveryMsgInternal {
+            duration,
+            func,
+            cancellation_token,
+            timer_id,
+        } = every;
+        let event_tx = self.event_tx.clone();
+
+        // Cleanup cancels every token in this map, so no shutdown token is needed.
+        self.active_timers
+            .insert(timer_id, cancellation_token.clone());
+        if let Some(ref monitor) = self.memory_monitor {
+            monitor.timer_added();
+            monitor.task_spawned();
+        }
+
+        self.task_set.spawn(async move {
+            // `interval` panics on zero.
+            let mut ticker = tokio::time::interval(duration.max(Duration::from_millis(1)));
+            // After a stall, resume on schedule instead of firing a burst.
+            ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            ticker.tick().await; // First tick completes immediately
+
+            loop {
+                tokio::select! {
+                    _ = cancellation_token.cancelled() => break,
+                    _ = ticker.tick() => {}
+                }
+                let msg = func(duration);
+                tokio::select! {
+                    _ = cancellation_token.cancelled() => break,
+                    sent = event_tx.send_wait(msg) => if sent.is_err() {
+                        break; // Receiver dropped
+                    },
+                }
+            }
+            Ok(())
+        });
+    }
+
+    /// Joins every task that has already finished.
+    fn reap_tasks(&mut self) -> Result<(), Error> {
+        while let Some(joined) = self.task_set.try_join_next() {
+            self.task_finished(joined)?;
+        }
+        Ok(())
+    }
+
+    /// Accounts for a finished task and surfaces its error or panic.
+    fn task_finished(
+        &self,
+        joined: Result<Result<(), Error>, tokio::task::JoinError>,
+    ) -> Result<(), Error> {
+        if let Some(ref monitor) = self.memory_monitor {
+            monitor.task_completed();
+        }
+        match joined {
+            Ok(result) => result,
+            Err(err) if err.is_panic() && self.config.catch_panics => {
+                Err(program_panic(err.into_panic()))
+            }
+            Err(_) => Ok(()),
+        }
+    }
+
+    /// Draws the model's view unless it matches what is already on screen.
+    ///
+    /// Not an `async fn` taking `&M`: holding that borrow across an await would
+    /// make `run()` lose `Send` for every model that is not `Sync`.
+    fn render<'a>(
+        &'a mut self,
+        model: &M,
+        last_view: &'a mut Option<String>,
+    ) -> impl std::future::Future<Output = Result<(), Error>> + Send + 'a {
+        let view = self
+            .terminal
+            .is_some()
+            .then(|| guard(self.config.catch_panics, || model.view()));
+        let terminal = &mut self.terminal;
+        async move {
+            let (Some(terminal), Some(view)) = (terminal, view) else {
+                return Ok(());
+            };
+            let view = view?;
+            if last_view.as_ref() != Some(&view) {
+                terminal.render(&view).await?;
+                *last_view = Some(view);
+            }
+            Ok(())
+        }
+    }
+
+    /// Applies messages that control the terminal. Hands the message back, with
+    /// whether the screen contents were invalidated.
+    ///
+    /// Also records each change, so that resuming from a suspend restores the
+    /// current modes rather than the ones the program started with.
+    ///
+    /// Takes ownership because `&Msg` is not `Send` and may not cross an await.
+    async fn apply_terminal_msg(&mut self, msg: Msg) -> (Msg, bool) {
+        use crate::event::*;
+
+        let Some(terminal) = &mut self.terminal else {
+            return (msg, false);
+        };
+        if msg.is::<EnterAltScreenMsg>() {
+            let _ = terminal.enter_alt_screen().await;
+            self.config.alt_screen = true;
+            return (msg, true);
+        } else if msg.is::<ExitAltScreenMsg>() {
+            let _ = terminal.exit_alt_screen().await;
+            self.config.alt_screen = false;
+            return (msg, true);
+        } else if msg.is::<EnableMouseCellMotionMsg>() {
+            let _ = terminal.enable_mouse_cell_motion().await;
+            self.config.mouse_motion = MouseMotion::Cell;
+        } else if msg.is::<EnableMouseAllMotionMsg>() {
+            let _ = terminal.enable_mouse_all_motion().await;
+            self.config.mouse_motion = MouseMotion::All;
+        } else if msg.is::<DisableMouseMsg>() {
+            let _ = terminal.disable_mouse().await;
+            self.config.mouse_motion = MouseMotion::None;
+        } else if msg.is::<EnableReportFocusMsg>() {
+            let _ = terminal.enable_focus_reporting().await;
+            self.config.report_focus = true;
+        } else if msg.is::<DisableReportFocusMsg>() {
+            let _ = terminal.disable_focus_reporting().await;
+            self.config.report_focus = false;
+        } else if msg.is::<EnableBracketedPasteMsg>() {
+            let _ = terminal.enable_bracketed_paste().await;
+            self.config.bracketed_paste = true;
+        } else if msg.is::<DisableBracketedPasteMsg>() {
+            let _ = terminal.disable_bracketed_paste().await;
+            self.config.bracketed_paste = false;
+        } else if msg.is::<ShowCursorMsg>() {
+            let _ = terminal.show_cursor().await;
+            self.cursor_visible = true;
+        } else if msg.is::<HideCursorMsg>() {
+            let _ = terminal.hide_cursor().await;
+            self.cursor_visible = false;
+        } else if msg.is::<SetWindowTitleMsg>() {
+            let title = msg.downcast_ref::<SetWindowTitleMsg>().map(|m| m.0.clone());
+            let _ = terminal.set_window_title(&title.unwrap_or_default()).await;
+        }
+        (msg, false)
     }
 
     /// Clean up all spawned tasks on program shutdown.
@@ -941,6 +1277,7 @@ impl<M: Model> Program<M> {
             terminal.exit_alt_screen().await?;
             terminal.disable_mouse().await?;
             terminal.disable_focus_reporting().await?;
+            terminal.disable_bracketed_paste().await?;
             terminal.show_cursor().await?;
         }
         Ok(())
@@ -968,7 +1305,9 @@ impl<M: Model> Program<M> {
             if self.config.bracketed_paste {
                 terminal.enable_bracketed_paste().await?;
             }
-            terminal.hide_cursor().await?;
+            if !self.cursor_visible {
+                terminal.hide_cursor().await?;
+            }
         }
         Ok(())
     }

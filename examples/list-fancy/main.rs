@@ -8,7 +8,7 @@ use bubbletea_widgets::key::{
 use bubbletea_widgets::list::{Item, ItemDelegate, Model as List};
 use bubbletea_widgets::paginator::Type as PaginatorType;
 use lipgloss_extras::lipgloss::{Color, Style};
-use rand::{seq::SliceRandom, thread_rng};
+use rand::{rng, seq::SliceRandom};
 use std::fmt::Display;
 use std::sync::{Arc, Mutex};
 
@@ -197,7 +197,7 @@ impl RandomItemGenerator {
         .collect();
 
         // Shuffle both arrays once
-        let mut rng = thread_rng();
+        let mut rng = rng();
         titles.shuffle(&mut rng);
         descs.shuffle(&mut rng);
 

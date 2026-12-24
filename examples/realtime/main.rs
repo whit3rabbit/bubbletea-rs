@@ -26,7 +26,7 @@ pub struct SpinnerTickMsg;
 /// As a command, Bubble Tea will run this asynchronously.
 fn listen_for_activity() -> Cmd {
     Box::pin(async move {
-        use rand::Rng;
+        use rand::RngExt;
         loop {
             let delay_ms = rand::rng().random_range(100..=1000);
             tokio::time::sleep(Duration::from_millis(delay_ms)).await;

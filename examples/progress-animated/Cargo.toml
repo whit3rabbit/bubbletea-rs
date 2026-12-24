@@ -11,4 +11,4 @@ path = "main.rs"
 bubbletea-rs = { path = "../../" }
 bubbletea-widgets = "0.1.12"
 crossterm = "0.29.0"
-tokio = { version = "1.25.0", features = ["full"] }
+tokio = { version = "1.55.0", features = ["full"] }

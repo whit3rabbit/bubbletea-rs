@@ -15,7 +15,7 @@ use bubbletea_rs::{batch, quit, tick, Cmd, KeyMsg, Model, Msg, Program};
 use clap::{Arg, Command as ClapCommand};
 use lipgloss_extras::lipgloss::{Color, Style};
 use log::{info, warn};
-use rand::Rng;
+use rand::RngExt;
 use std::io;
 use std::os::unix::io::AsRawFd;
 use std::time::Duration;
@@ -183,8 +183,8 @@ fn run_pretend_process() -> Cmd {
     Box::pin(async {
         // Generate random values before the async block to avoid Send issues
         let pause_ms = {
-            let mut rng = rand::thread_rng();
-            rng.gen_range(100..=999) // 100-999ms like Go version
+            let mut rng = rand::rng();
+            rng.random_range(100..=999) // 100-999ms like Go version
         };
         let emoji = random_emoji();
         let pause = Duration::from_millis(pause_ms);
@@ -204,8 +204,8 @@ fn random_emoji() -> String {
         "🍦", "🧋", "🍡", "🤠", "👾", "😭", "🦊", "🐯", "🦆", "🥨", "🎏", "🍔", "🍒", "🍥", "🎮",
         "📦", "🦁", "🐶", "🐸", "🍕", "🥐", "🧲", "🚒", "🥇", "🏆", "🌽",
     ];
-    let mut rng = rand::thread_rng();
-    let index = rng.gen_range(0..emojis.len());
+    let mut rng = rand::rng();
+    let index = rng.random_range(0..emojis.len());
     emojis[index].to_string()
 }
 

@@ -177,14 +177,12 @@ impl Model for SpinnerModel {
                     return Some(quit());
                 }
                 KeyCode::Char('h') | KeyCode::Left => {
+                    // No tick here: one is always pending, and a second one would
+                    // never stop either. It picks up the new interval by itself.
                     self.previous_spinner();
-                    let interval = self.current_type.interval();
-                    return Some(tick(interval, |_| Box::new(SpinnerTickMsg) as Msg));
                 }
                 KeyCode::Char('l') | KeyCode::Right => {
                     self.next_spinner();
-                    let interval = self.current_type.interval();
-                    return Some(tick(interval, |_| Box::new(SpinnerTickMsg) as Msg));
                 }
                 _ => {}
             }
