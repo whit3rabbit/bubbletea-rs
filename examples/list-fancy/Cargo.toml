@@ -14,7 +14,7 @@ path = "test_paginator.rs"
 
 [dependencies]
 bubbletea-rs = { path = "../.." }
-bubbletea-widgets = "0.1.12"
+bubbletea-widgets = "0.2.0"
 lipgloss-extras = { version = "0.1.1", features = ["full"] }
 tokio = { version = "1.55", features = ["full"] }
 rand = "0.10"
