@@ -42,8 +42,8 @@ Add these dependencies to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-bubbletea-rs = "0.0.9"
-bubbletea-widgets = "0.1.12" 
+bubbletea-rs = "0.1.0"
+bubbletea-widgets = "0.2.0" 
 lipgloss-extras = { version = "0.1.1", features = ["full"] }
 ```
 
@@ -126,8 +126,8 @@ cargo doc --open
 
 | Component | Status | Version | Notes |
 |-----------|--------|---------|-------|
-| bubbletea-rs | ✅ Active | v0.0.9 | Core framework stable |
-| bubbletea-widgets | ✅ Active | v0.1.12 | 13+ widgets available |
+| bubbletea-rs | ✅ Active | v0.1.0 | Core framework stable |
+| bubbletea-widgets | ✅ Active | v0.2.0 | 13+ widgets available |
 | lipgloss-extras | ✅ Active | v0.1.1 | Full styling support |
 
 ## Inspiration & Credits
