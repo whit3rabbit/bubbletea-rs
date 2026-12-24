@@ -54,13 +54,7 @@ impl PipeModel {
 
 impl Model for PipeModel {
     fn init() -> (Self, Option<Cmd>) {
-        // Read piped input from stdin
-        let piped_input = read_piped_input().unwrap_or_else(|_| {
-            eprintln!("Try piping in some text.");
-            std::process::exit(1);
-        });
-
-        let mut model = Self::new(piped_input);
+        let mut model = Self::new(String::new());
         let cmd = model.user_input.focus();
         (model, Some(cmd))
     }
@@ -116,7 +110,25 @@ fn read_piped_input() -> Result<String, io::Error> {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let piped_input = read_piped_input().unwrap_or_else(|_| {
+        eprintln!("Try piping in some text.");
+        std::process::exit(1);
+    });
+
+    // On Unix (notably macOS), crossterm's kqueue event reader can fail on `/dev/tty`.
+    // Redirect fd 0 to the controlling PTY stdout after draining piped stdin.
+    #[cfg(unix)]
+    unsafe {
+        if libc::isatty(1) == 1 {
+            libc::dup2(1, 0);
+        }
+    }
+
+    let mut model = PipeModel::new(piped_input);
+    let focus_cmd = model.user_input.focus();
+
     let program = Program::<PipeModel>::builder()
+        .with_model_and_cmd(model, Some(focus_cmd))
         .alt_screen(false) // Don't use alt screen for pipe example
         .signal_handler(true)
         .build()?;

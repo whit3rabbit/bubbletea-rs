@@ -123,7 +123,6 @@ impl Model for ChatModel {
         // Intercept app-level keys first
         if let Some(k) = msg.downcast_ref::<KeyMsg>() {
             if self.keys.quit.matches(k) || self.keys.quit_alt.matches(k) {
-                println!("{}", self.textinput.value());
                 return Some(quit());
             }
 

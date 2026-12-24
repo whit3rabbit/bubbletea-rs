@@ -939,3 +939,39 @@ async fn cancellation_token_wakes_waiters_and_shares_state() {
         .await
         .unwrap();
 }
+
+model!(
+    SequencePrint,
+    Some(command::sequence(vec![
+        command::batch(vec![
+            command::println("A".to_string()),
+            command::println("B".to_string()),
+        ]),
+        command::println("Z".to_string()),
+        command::quit(),
+    ])),
+    |_: &mut SequencePrint, _: Msg| None
+);
+
+#[tokio::test]
+async fn println_on_empty_view_is_not_wiped_on_exit() {
+    let rec = Recorder::default();
+    let program = Program::<SequencePrint>::builder()
+        .signal_handler(false)
+        .output(rec.clone())
+        .build()
+        .unwrap();
+    tokio::time::timeout(LIMIT, program.run())
+        .await
+        .expect("hung")
+        .unwrap();
+    let joined: Vec<u8> = rec.0.lock().unwrap().concat();
+    let text = String::from_utf8_lossy(&joined);
+    assert!(text.contains("A\r\n"), "missing A: {text:?}");
+    assert!(text.contains("B\r\n"), "missing B: {text:?}");
+    assert!(text.contains("Z\r\n"), "missing Z: {text:?}");
+    assert!(
+        !text.contains("\x1b[2J"),
+        "empty view cleared printed output: {text:?}"
+    );
+}

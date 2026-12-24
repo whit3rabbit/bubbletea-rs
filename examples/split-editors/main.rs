@@ -25,9 +25,7 @@ use bubbletea_widgets::key::{
 };
 use crossterm::event::KeyCode;
 use crossterm::terminal;
-use lipgloss_extras::lipgloss::{
-    hidden_border, join_horizontal, rounded_border, Color, Style, TOP,
-};
+use lipgloss_extras::lipgloss::{join_horizontal, rounded_border, Color, Style, TOP};
 
 // Constants matching the Go version
 const INITIAL_INPUTS: usize = 2;
@@ -72,19 +70,20 @@ fn focused_placeholder_style() -> Style {
 }
 
 /// Border style for the currently focused editor
-/// Uses a rounded border to provide visual feedback about which editor is active
+/// Uses a bright rounded border to clearly highlight the active editor
 fn focused_border_style() -> Style {
     Style::new()
         .border(rounded_border()) // Visible rounded corners
-        .border_foreground(Color::from("238")) // Gray border color
+        .border_foreground(Color::from("99")) // Accent purple border for active focus
         .padding(0, 1, 0, 1) // Internal spacing: top, right, bottom, left
 }
 
-/// Border style for inactive (blurred) editors  
-/// Uses a hidden border but maintains the same padding for consistent layout
+/// Border style for inactive (blurred) editors
+/// Uses a muted rounded border with matching padding for consistent aligned frames
 fn blurred_border_style() -> Style {
     Style::new()
-        .border(hidden_border()) // Invisible border (no visual feedback)
+        .border(rounded_border()) // Subtle visible frame
+        .border_foreground(Color::from("238")) // Muted gray border color
         .padding(0, 1, 0, 1) // Same padding as focused to prevent layout shift
 }
 

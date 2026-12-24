@@ -1053,16 +1053,20 @@ impl<M: Model> Program<M> {
             if msg.is::<crate::event::PrintMsg>() {
                 if let Ok(print_msg) = msg.downcast::<crate::event::PrintMsg>() {
                     let _ = self.println(print_msg.0).await;
-                    last_view = None;
-                    dirty = true;
+                    if last_view.as_deref().is_some_and(|v| !v.is_empty()) {
+                        last_view = None;
+                        dirty = true;
+                    }
                 }
                 continue;
             }
             if msg.is::<crate::event::PrintfMsg>() {
                 if let Ok(printf_msg) = msg.downcast::<crate::event::PrintfMsg>() {
                     let _ = self.printf(printf_msg.0).await;
-                    last_view = None;
-                    dirty = true;
+                    if last_view.as_deref().is_some_and(|v| !v.is_empty()) {
+                        last_view = None;
+                        dirty = true;
+                    }
                 }
                 continue;
             }
@@ -1350,6 +1354,10 @@ impl<M: Model> Program<M> {
                 return Ok(());
             };
             let view = view?;
+            if view.is_empty() && last_view.as_deref().unwrap_or("").is_empty() {
+                *last_view = Some(view);
+                return Ok(());
+            }
             if last_view.as_ref() != Some(&view) {
                 terminal.render(&view).await?;
                 *last_view = Some(view);

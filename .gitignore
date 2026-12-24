@@ -38,4 +38,7 @@ CLAUDE.md
 .claude/
 .serena/
 
+# TUI Test MCP artifacts
+artifacts/
+
 Cargo.lock

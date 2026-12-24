@@ -119,7 +119,7 @@ impl Model for SpinnerModel {
 
         // Main view - matching Go version format exactly
         let str = format!(
-            "\n\n   {} Loading forever...press q to quit\n\n",
+            "\n\n   {} Loading forever... press q to quit\n\n",
             self.current_spinner_frame()
         );
 

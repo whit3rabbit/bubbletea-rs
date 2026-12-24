@@ -1,0 +1,251 @@
+{
+  "workspaceRoot": ".",
+  "targets": {
+    "bubbletea-rs": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "--lib"],
+      "launch": ["cargo", "test", "--lib", "--tests", "--all-features"],
+      "test": ["cargo", "test", "--lib", "--tests", "--all-features"]
+    },
+    "altscreen-toggle": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "altscreen-toggle-example"],
+      "launch": ["target/debug/altscreen-toggle"]
+    },
+    "autocomplete": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "autocomplete-example"],
+      "launch": ["target/debug/autocomplete"]
+    },
+    "cellbuffer": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "cellbuffer-example"],
+      "launch": ["target/debug/cellbuffer"]
+    },
+    "chat": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "chat-example"],
+      "launch": ["target/debug/chat"]
+    },
+    "composable-views": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "composable-views"],
+      "launch": ["target/debug/composable-views"]
+    },
+    "credit-card-form": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "credit-card-form-example"],
+      "launch": ["target/debug/credit-card-form"]
+    },
+    "debounce": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "debounce-example"],
+      "launch": ["target/debug/debounce"]
+    },
+    "exec": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "exec-example"],
+      "launch": ["target/debug/exec"]
+    },
+    "file-picker": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "file-picker-example"],
+      "launch": ["target/debug/file-picker"]
+    },
+    "focus-blur": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "focus-blur-example"],
+      "launch": ["target/debug/focus-blur"]
+    },
+    "fullscreen": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "fullscreen-example"],
+      "launch": ["target/debug/fullscreen"]
+    },
+    "glamour": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "glamour-example"],
+      "launch": ["target/debug/glamour"]
+    },
+    "help": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "help-example"],
+      "launch": ["target/debug/help"]
+    },
+    "http": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "http-example"],
+      "launch": ["target/debug/http-example"]
+    },
+    "list-default": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "list-default-example"],
+      "launch": ["target/debug/list-default"]
+    },
+    "list-fancy": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "list-fancy-example"],
+      "launch": ["target/debug/list-fancy"]
+    },
+    "list-simple": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "list-simple-example"],
+      "launch": ["target/debug/list-simple"]
+    },
+    "mouse": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "mouse-example"],
+      "launch": ["target/debug/mouse"]
+    },
+    "package-manager": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "package-manager-example"],
+      "launch": ["target/debug/package-manager"]
+    },
+    "pager": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "pager-example"],
+      "launch": ["target/debug/pager"]
+    },
+    "paginator": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "paginator-example"],
+      "launch": ["target/debug/paginator"]
+    },
+    "pipe": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "pipe-example"],
+      "launch": ["target/debug/pipe"]
+    },
+    "prevent-quit": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "prevent-quit"],
+      "launch": ["target/debug/prevent-quit"]
+    },
+    "progress-animated": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "progress-animated"],
+      "launch": ["target/debug/progress-animated"]
+    },
+    "progress-download": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "progress-download"],
+      "launch": ["target/debug/progress-download"]
+    },
+    "progress-static": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "progress-static-example"],
+      "launch": ["target/debug/progress-static"]
+    },
+    "realtime": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "realtime-example"],
+      "launch": ["target/debug/realtime"]
+    },
+    "result": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "result-example"],
+      "launch": ["target/debug/result"]
+    },
+    "send-msg": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "send-msg-example"],
+      "launch": ["target/debug/send-msg"]
+    },
+    "sequence": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "sequence-example"],
+      "launch": ["target/debug/sequence"]
+    },
+    "set-window-title": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "set-window-title-example"],
+      "launch": ["target/debug/set-window-title"]
+    },
+    "simple": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "simple-example"],
+      "launch": ["target/debug/simple"]
+    },
+    "spinner": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "spinner-example"],
+      "launch": ["target/debug/spinner"]
+    },
+    "spinners": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "spinners-example"],
+      "launch": ["target/debug/spinners"]
+    },
+    "split-editors": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "split-editors-example"],
+      "launch": ["target/debug/split-editors"]
+    },
+    "stopwatch": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "stopwatch"],
+      "launch": ["target/debug/stopwatch"]
+    },
+    "suspend": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "suspend-example"],
+      "launch": ["target/debug/suspend"]
+    },
+    "table": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "table-example"],
+      "launch": ["target/debug/table"]
+    },
+    "table-resize": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "table-resize-example"],
+      "launch": ["target/debug/table-resize"]
+    },
+    "tabs": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "tabs-example"],
+      "launch": ["target/debug/tabs"]
+    },
+    "textarea": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "textarea-example"],
+      "launch": ["target/debug/textarea"]
+    },
+    "textinput": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "textinput-example"],
+      "launch": ["target/debug/textinput"]
+    },
+    "textinputs": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "textinputs-example"],
+      "launch": ["target/debug/textinputs"]
+    },
+    "timer": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "timer"],
+      "launch": ["target/debug/timer"]
+    },
+    "timer-advanced": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "timer-advanced"],
+      "launch": ["target/debug/timer-advanced"]
+    },
+    "tui-daemon-combo": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "tui-daemon-combo-example"],
+      "launch": ["target/debug/tui-daemon-combo"]
+    },
+    "views": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "views-example"],
+      "launch": ["target/debug/views"]
+    },
+    "window-size": {
+      "runner": "cargo",
+      "build": ["cargo", "build", "-p", "window-size-example"],
+      "launch": ["target/debug/window-size"]
+    }
+  }
+}

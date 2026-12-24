@@ -747,7 +747,7 @@ impl Model for AppModel {
                     .collect::<Vec<_>>(),
             )
             .border(normal_border())
-            .width(self.width)
+            .width((self.width - 2).max(10))
             .style_func_boxed({
                 let cursor_in_visible_range = self.cursor >= start_idx && self.cursor < end_idx;
                 let cursor_relative = if cursor_in_visible_range {

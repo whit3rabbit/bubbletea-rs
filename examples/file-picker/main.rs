@@ -81,10 +81,11 @@ impl Model for FilePickerModel {
         fp_model.show_hidden = false;
         fp_model.show_permissions = true;
         fp_model.show_size = true;
+        fp_model.styles.permission = fp_model.styles.permission.clone().padding_right(1);
 
-        // Set height to show multiple entries (like the Go version)
+        // Set explicit height so the header remains visible at 80x24
+        fp_model.auto_height = false;
         fp_model.set_height(15);
-        fp_model.auto_height = true;
 
         // Set the starting directory on the model itself (avoid changing process CWD)
         if let Ok(home_dir) = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")) {
@@ -133,7 +134,9 @@ impl Model for FilePickerModel {
         }
 
         // Forward window size messages to filepicker first
-        if msg.downcast_ref::<bubbletea_rs::WindowSizeMsg>().is_some() {
+        if let Some(ws) = msg.downcast_ref::<bubbletea_rs::WindowSizeMsg>() {
+            let target_h = (ws.height as usize).saturating_sub(6).max(5);
+            self.filepicker.set_height(target_h);
             return self.filepicker.update(msg);
         }
 

@@ -93,15 +93,17 @@ if let Err(err) = program.run().await {
 
 ### TUI Testing (`tui-testing-mcp`)
 
-This repository configures the `tui-test` MCP server in `.mcp.json` using the `tui-testing-mcp` npm package (`npx -y tui-testing-mcp`).
+This repository configures the `tui-test` MCP server in `.mcp.json` using the `tui-testing-mcp` npm package (`npx -y tui-testing-mcp`) and defines all 48 examples as named targets in `tui-test.config.json`.
 
 - **Use `buffer` mode** for full-screen or redraw-heavy TUIs, layout checks, cursor positioning, resize handling, and screen-state assertions (`wait_for_screen_stability`, `wait_for_screen_change`, `assert_contains`, `resize_session`, `close_session(captureArtifacts=true)`).
 - **Use `stream` mode** for line-oriented CLIs and sequential transcript checks.
-- **Running workspace examples:** build the example binary first, then launch it in the PTY:
+- **Named targets:** call `discover_targets()` to list all targets, `build_target(target="spinner")` to build one, and `launch_tui(target="spinner", mode="buffer")` to run it. Use `close_session(captureArtifacts=true)` to persist viewable `screen.html` and `screen.txt` artifacts.
+- **Running the full 48-example PTY smoke test:**
   ```bash
-  cargo build -p simple
+  cargo build --workspace --bins
+  cargo test --test examples_smoke -- --ignored --nocapture
   ```
-  Then call `launch_tui(command="target/debug/simple", args=[], mode="buffer")`.
+  Writes per-example rendered 80×24 screens and formatting checks to `target/example-smoke-report.txt`.
 
 ### Important Notes
 

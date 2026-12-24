@@ -214,15 +214,20 @@ pub struct PagerModel {
 impl PagerModel {
     /// Create a new pager model with content loaded from file
     pub fn new() -> Result<Self, Box<dyn std::error::Error>> {
-        // Load content from artichoke.md file
+        // Load content from artichoke.md file (falling back to the example directory)
         let content = fs::read_to_string("artichoke.md")
+            .or_else(|_| {
+                fs::read_to_string(
+                    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("artichoke.md"),
+                )
+            })
             .map_err(|e| format!("could not load file: {}", e))?;
 
         // Split content into lines for manual scrolling
         let content_lines: Vec<String> = content.lines().map(|s| s.to_string()).collect();
 
-        // Initialize with reasonable defaults (80x22) to account for header/footer
-        let mut viewport = viewport::new(80, 22);
+        // Initialize with reasonable defaults (80x18) to account for 3-line header and footer boxes
+        let mut viewport = viewport::new(80, 18);
         viewport.set_content(&content);
 
         Ok(PagerModel {
@@ -442,10 +447,9 @@ impl BubbleTeaModel for PagerModel {
 
         // Handle window size changes for responsive layout
         if let Some(size_msg) = msg.downcast_ref::<WindowSizeMsg>() {
-            // Calculate viewport dimensions accounting for header and footer
-            let header_height = 1; // Header takes 1 line
-            let footer_height = 1; // Footer takes 1 line
-            let vertical_margin = header_height + footer_height;
+            // Calculate viewport dimensions accounting for the rendered header and footer boxes
+            let vertical_margin =
+                self.header_view().lines().count() + self.footer_view().lines().count();
 
             // Resize viewport by creating a new one with the actual terminal dimensions
             // The viewport component doesn't have resize methods, so we recreate it
@@ -454,7 +458,9 @@ impl BubbleTeaModel for PagerModel {
             // When terminal size changes, we recreate the viewport with new dimensions
             self.viewport = viewport::new(
                 size_msg.width as usize,
-                (size_msg.height as usize).saturating_sub(vertical_margin),
+                (size_msg.height as usize)
+                    .saturating_sub(vertical_margin)
+                    .max(1),
             );
             self.viewport.set_content(&self.content);
 
