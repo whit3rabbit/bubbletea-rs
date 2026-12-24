@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 106 50" shape-rendering="crispEdges">
+<defs>
+<g id="tea">
+<path fill="#312540" d="M15 0h5v4h-1v6h4v2h2v2h2v6h-2v8h-1v8h-1v5h-2v2H6v-2H4v-5H3v-8H2v-8H0v-6h2v-2h2v-2h10V5h1Z"/>
+<path fill="#fff9ee" d="M4 13h19v2H4zM6 12h15v1H6zM2 16h23v2H2zM4 20h19v7H4zM16 2h2v3h-1v5h-1z"/>
+<path fill="currentColor" d="M4 22h6v1h5v-1h4v-1h4v7h-1v8h-1v5H6v-5H5v-8H4z"/>
+<path opacity=".19" fill="#562075" d="M20 21h3v7h-1v8h-1v5H6v-3h13v-7h1zM17 16h8v2h-8z"/>
+<path fill="white" opacity=".8" d="M6 23h2v5H6zM7 30h1v2H7z"/>
+<path fill="#312540" d="M9 26h2v3H9zM16 26h2v3h-2zM12 29h3v1h-3zM7 35h3v3H7zM11 32h3v3h-3zM15 36h3v3h-3zM18 32h3v3h-3zM11 38h2v2h-2z"/>
+<path fill="#ff7d98" d="M8 29h3v1H8zM16 29h3v1h-3z"/>
+</g>
+<path id="star" d="M2 0h1v2h2v1H3v2H2V3H0V2h2z"/>
+</defs>
+<path fill="#ab8de0" opacity=".25" d="M8 44h90v2h-5v1H68v2H38v-2H12v-1H8z"/>
+<use href="#tea" transform="translate(35 9) scale(-.83 .83)" color="#ffa4ce"/>
+<use href="#tea" transform="translate(70 9) scale(.83)" color="#7ee5c2"/>
+<use href="#tea" transform="translate(38 0) scale(1.1)" color="#c19bff"/>
+<use href="#star" x="5" y="15" fill="#a879f4"/>
+<use href="#star" x="30" y="5" fill="#ffaf48"/>
+<use href="#star" x="70" y="8" fill="#ff75b4"/>
+<use href="#star" x="94" y="21" fill="#ffc657"/>
+<use href="#star" x="2" y="34" fill="#fc91b8"/>
+<path fill="#9964ea" d="M99 11h2v2h-2zM95 37h2v2h-2zM9 5h2v2H9zM31 15h2v2h-2z"/>
+</svg>

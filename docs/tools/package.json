@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@xterm/headless": "6.0.0",
+    "happy-dom": "21.0.4",
+    "highlight.js": "11.13.0",
+    "tui-testing-mcp": "0.3.3"
+  }
+}

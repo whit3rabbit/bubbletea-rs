@@ -1,19 +1,26 @@
-# bubbletea-rs
+<h1 align="center">
+  <img src="assets/readme_logo.png" alt="bubbletea-rs" width="660">
+</h1>
 
-[![CI](https://github.com/whit3rabbit/bubbletea-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/whit3rabbit/bubbletea-rs/actions/workflows/ci.yml)
-[![Crates.io](https://img.shields.io/crates/v/bubbletea-rs.svg)](https://crates.io/crates/bubbletea-rs)
+<p align="center">
+  <a href="https://github.com/whit3rabbit/bubbletea-rs/actions/workflows/ci.yml"><img src="https://github.com/whit3rabbit/bubbletea-rs/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://crates.io/crates/bubbletea-rs"><img src="https://img.shields.io/crates/v/bubbletea-rs.svg" alt="Crates.io"></a>
+  <a href="https://whit3rabbit.github.io/bubbletea-rs/"><img src="https://img.shields.io/badge/docs-GitHub%20Pages-7046db" alt="Documentation on GitHub Pages"></a>
+</p>
 
-A Rust reimagining of the delightful Bubble Tea TUI framework — inspired by, and paying homage to, the original Go project from Charmbracelet.
+## Table of contents
 
-Build delightful terminal user interfaces with the Model-View-Update pattern, async commands, and rich styling capabilities.
+[Examples](#examples) · [The ecosystem](#the-ecosystem) · [Quick start](#quick-start) · [About](#about) · [Getting started](#getting-started) · [Development](#development) · [Documentation](#documentation) · [Ecosystem status](#ecosystem-status) · [Credits](#inspiration--credits) · [License](#license)
 
-> Status: Active development. Core APIs are stabilizing, but some interfaces may still evolve.
+**bubbletea-rs** is a Rust framework for building terminal interfaces, inspired by [Bubble Tea](https://github.com/charmbracelet/bubbletea). Define your state, update it when messages arrive, and render it as text. Tokio runs asynchronous commands in the background.
+
+> **[Read the documentation](https://whit3rabbit.github.io/bubbletea-rs/)**
+>
+> [Build your first app](https://whit3rabbit.github.io/bubbletea-rs/#guide), [browse 48 examples](https://whit3rabbit.github.io/bubbletea-rs/#examples), or [search the Rust API](https://whit3rabbit.github.io/bubbletea-rs/#api).
 
 ## Examples
 
-I tried to match all the examples from the bubbletea repository in rust. You can view the examples here:
-
-https://github.com/whit3rabbit/bubbletea-rs/blob/main/examples/README.md
+Start with the [five-second countdown](https://whit3rabbit.github.io/bubbletea-rs/#example/simple) or try a [filterable list](https://whit3rabbit.github.io/bubbletea-rs/#example/list-default). Each example includes a terminal preview, a Cargo command, and the full Rust source. You can also [browse the example projects](examples/).
 
 ## The Ecosystem
 
@@ -119,6 +126,7 @@ cargo doc --open
 
 ### Documentation
 
+- **[Documentation site](https://whit3rabbit.github.io/bubbletea-rs/)** covers the examples and API on `main`, including unreleased changes.
 - **[API Reference (docs.rs)](https://docs.rs/bubbletea-rs)** - Core bubbletea-rs APIs and patterns
 - **[Widgets Guide (bubbletea-widgets)](https://github.com/whit3rabbit/bubbles-rs/blob/main/docs/API.md)** - Available components and usage
 - **[Styling Guide (lipgloss-extras)](https://docs.rs/lipgloss-extras)** - Colors, layouts, and theming
