@@ -385,9 +385,9 @@ cargo test --example chat
 
 ```toml
 [dependencies]
-bubbletea-rs = "0.1.0"
-bubbletea-widgets = "0.2.0"
-lipgloss-extras = { version = "0.1.2", features = ["full"] }
+bubbletea-rs = "0.2.0"
+bubbletea-widgets = "0.3.0"
+lipgloss-extras = { version = "0.1.3", features = ["full"] }
 crossterm = "0.29"
 tokio = { version = "1", features = ["full"] }
 ```

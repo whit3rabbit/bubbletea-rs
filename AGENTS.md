@@ -260,9 +260,9 @@ For styling TUI components, use `lipgloss-extras` instead of the old `lipgloss` 
 **Dependencies:**
 ```toml
 [dependencies]
-bubbletea-widgets = "0.2.0"
-bubbletea-rs = "0.1.0"
-lipgloss-extras = { version = "0.1.2", features = ["full"] }
+bubbletea-widgets = "0.3.0"
+bubbletea-rs = "0.2.0"
+lipgloss-extras = { version = "0.1.3", features = ["full"] }
 ```
 
 **Imports:**

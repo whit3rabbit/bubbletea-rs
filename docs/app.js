@@ -146,7 +146,7 @@ function example([id, category, title, desc, tip]) {
 function guide() {
   main.innerHTML = `<article><h1>Getting started</h1>
  <p>Build a terminal app in Rust with bubbletea-rs. Start with a countdown that updates once a second and exits at zero.</p>
- <h2>Run the countdown</h2><p>Install <a href="https://rustup.rs/">Rust and Cargo</a> and Git. These examples use the workspace on main, including changes since 0.1.0.</p>
+ <h2>Run the countdown</h2><p>Install <a href="https://rustup.rs/">Rust and Cargo</a> and Git. These examples use the workspace on main, including changes since 0.2.0.</p>
  ${block("Shell", "git clone " + repo + ".git\ncd bubbletea-rs\ncargo run -p simple-example --bin simple")}
  ${terminal("simple")}
  <h2>Follow one tick</h2>

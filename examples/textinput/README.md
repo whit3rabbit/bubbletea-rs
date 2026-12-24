@@ -50,8 +50,8 @@ First, add these dependencies to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-bubbletea-rs = "0.1.0"           # The main framework
-bubbletea-widgets = "0.2.0"      # Pre-built UI components
+bubbletea-rs = "0.2.0"           # The main framework
+bubbletea-widgets = "0.3.0"      # Pre-built UI components
 tokio = { version = "1.0", features = ["full"] }  # Async runtime
 crossterm = "0.29"                # Terminal manipulation
 ```

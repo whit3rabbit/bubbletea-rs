@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-24
+
 ### Added
 - GitHub Pages documentation with 48 terminal previews, runnable examples, Rust source, and a searchable API reference
 - `Program::with_model()`, `ProgramBuilder::with_model()`, and `ProgramBuilder::with_model_and_cmd()` to start a program with pre-constructed state without globals

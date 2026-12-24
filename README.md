@@ -49,9 +49,9 @@ Add these dependencies to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-bubbletea-rs = "0.1.0"
-bubbletea-widgets = "0.2.0"
-lipgloss-extras = { version = "0.1.2", features = ["full"] }
+bubbletea-rs = "0.2.0"
+bubbletea-widgets = "0.3.0"
+lipgloss-extras = { version = "0.1.3", features = ["full"] }
 ```
 
 `bubbletea-rs` uses `default = []`. To enable file logging (`log_to_file`), add `features = ["logging"]`.
@@ -136,9 +136,9 @@ cargo doc --open
 
 | Component | Status | Version | Notes |
 |-----------|--------|---------|-------|
-| bubbletea-rs | ✅ Active | v0.1.0 | Core framework stable |
-| bubbletea-widgets | ✅ Active | v0.2.0 | 13+ widgets available |
-| lipgloss-extras | ✅ Active | v0.1.2 | Full styling support |
+| bubbletea-rs | ✅ Active | v0.2.0 | Core framework stable |
+| bubbletea-widgets | ✅ Active | v0.3.0 | 13+ widgets available |
+| lipgloss-extras | ✅ Active | v0.1.3 | Full styling support |
 
 ## Inspiration & Credits
 
