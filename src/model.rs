@@ -40,8 +40,8 @@ use crate::{Cmd, Msg};
 ///     fn update(&mut self, msg: Msg) -> Option<Cmd> {
 ///         if let Some(key_msg) = msg.downcast_ref::<KeyMsg>() {
 ///             match key_msg.key {
-///                 crossterm::event::KeyCode::Up => self.value += 1,
-///                 crossterm::event::KeyCode::Down => self.value -= 1,
+///                 bubbletea_rs::KeyCode::Up => self.value += 1,
+///                 bubbletea_rs::KeyCode::Down => self.value -= 1,
 ///                 _ => {}
 ///             }
 ///         }
@@ -108,7 +108,7 @@ pub trait Model: Send + Sized + 'static {
     /// fn update(&mut self, msg: Msg) -> Option<Cmd> {
     ///     if let Some(key_msg) = msg.downcast_ref::<KeyMsg>() {
     ///         match key_msg.key {
-    ///             crossterm::event::KeyCode::Up => {
+    ///             bubbletea_rs::KeyCode::Up => {
     ///                 self.count += 1;
     ///                 // No command needed for this update
     ///                 None

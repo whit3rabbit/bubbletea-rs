@@ -9,7 +9,7 @@ This file provides guidance to coding agents when working with code in this repo
 - **Run tests:** `cargo test`
 - **Run single test:** `cargo test test_name`
 - **Run tests in specific file:** `cargo test --test command_tests`
-- **Run examples:** `cargo run -p simple` or `cd examples/simple && cargo run` (examples are workspace member crates, not `cargo run --example ...`)
+- **Run examples:** `cargo run -p simple-example` or `cd examples/simple && cargo run` (examples are workspace member crates, not `cargo run --example ...`)
 - **Format code:** `cargo fmt`
 - **Lint:** `cargo clippy`
 - **Generate docs:** `cargo doc --open`
@@ -88,7 +88,6 @@ if let Err(err) = program.run().await {
 
 - Unit tests in `src/` modules using `#[cfg(test)]`
 - Integration tests in `tests/` directory
-- Feature flag `testing` for test utilities
 - Mock terminal support via `DummyTerminal`
 
 ### TUI Testing (`tui-testing-mcp`)
@@ -155,7 +154,7 @@ Implementation detail:
 ```rust
 pub fn tick<F>(duration: Duration, f: F) -> Cmd
 where
-    F: Fn(Duration) -> Msg + Send + 'static,
+    F: FnOnce(Duration) -> Msg + Send + 'static,
 {
     Box::pin(async move {
         tokio::time::sleep(duration).await;

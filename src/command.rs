@@ -54,8 +54,7 @@ pub(crate) static ACTIVE_COMMAND_ENV: std::sync::RwLock<
 /// # Examples
 ///
 /// ```
-/// use bubbletea_rs::{command, Model, Msg, KeyMsg};
-/// use crossterm::event::KeyCode;
+/// use bubbletea_rs::{command, KeyCode, Model, Msg, KeyMsg};
 ///
 /// struct MyModel;
 ///
@@ -938,8 +937,7 @@ pub fn set_window_title(title: String) -> Cmd {
 /// # Examples
 ///
 /// ```
-/// use bubbletea_rs::{command, Model, Msg, KeyMsg};
-/// use crossterm::event::KeyCode;
+/// use bubbletea_rs::{command, KeyCode, Model, Msg, KeyMsg};
 /// use std::time::Duration;
 ///
 /// struct MyModel {

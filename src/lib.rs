@@ -13,6 +13,13 @@
 //! - **Memory Monitoring**: Built-in memory usage tracking and leak detection
 //! - **Gradient Rendering**: Rich color gradients for progress bars and visual elements
 //! - **Flexible Input Sources**: Support for different input mechanisms and testing
+//! - **Ergonomic Helpers**: `Program::with_model()`, `ProgramHandle`, `command::msg()` / `cmd()` / `perform()`, `KeyMsg` helpers, and re-exported `KeyCode` / `KeyModifiers` / `MouseButton` / `MouseEventKind`
+//!
+//! ## Feature Flags
+//!
+//! `default = []` — no optional dependencies are enabled by default.
+//!
+//! - `logging`: Enables file-based logging via [`logging::log_to_file`] (pulls in `log`).
 //!
 //! ## Quick Start
 //!

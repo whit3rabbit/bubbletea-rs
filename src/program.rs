@@ -1533,8 +1533,8 @@ impl<M: Model> Program<M> {
     /// # async fn example() -> Result<(), bubbletea_rs::Error> {
     /// let program = Program::<MyModel>::builder().build()?;
     /// let key_msg = KeyMsg {
-    ///     key: crossterm::event::KeyCode::Enter,
-    ///     modifiers: crossterm::event::KeyModifiers::empty(),
+    ///     key: bubbletea_rs::KeyCode::Enter,
+    ///     modifiers: bubbletea_rs::KeyModifiers::empty(),
     /// };
     /// program.send(Box::new(key_msg))?;
     /// # Ok(())

@@ -43,9 +43,11 @@ Add these dependencies to your `Cargo.toml`:
 ```toml
 [dependencies]
 bubbletea-rs = "0.1.0"
-bubbletea-widgets = "0.2.0" 
+bubbletea-widgets = "0.2.0"
 lipgloss-extras = { version = "0.1.2", features = ["full"] }
 ```
+
+`bubbletea-rs` uses `default = []`. To enable file logging (`log_to_file`), add `features = ["logging"]`.
 
 ## About
 
@@ -94,7 +96,7 @@ cargo run
 Or run directly from the workspace root:
 
 ```bash
-cargo run --example simple
+cargo run -p simple-example
 ```
 
 ### Development
@@ -117,9 +119,9 @@ cargo doc --open
 
 ### Documentation
 
-- **[API Reference](docs/API-BUBBLETEA-RS.md)** - Core bubbletea-rs APIs and patterns  
-- **[Widgets Guide](docs/API-BUBBLES-RS.md)** - Available components and usage
-- **[Styling Guide](docs/API-LIPGLOSS.md)** - Colors, layouts, and theming
+- **[API Reference (docs.rs)](https://docs.rs/bubbletea-rs)** - Core bubbletea-rs APIs and patterns
+- **[Widgets Guide (bubbletea-widgets)](https://github.com/whit3rabbit/bubbles-rs/blob/main/docs/API.md)** - Available components and usage
+- **[Styling Guide (lipgloss-extras)](https://docs.rs/lipgloss-extras)** - Colors, layouts, and theming
 - **[AGENTS.md](AGENTS.md)** - Development guidelines and patterns
 
 ## Ecosystem Status
