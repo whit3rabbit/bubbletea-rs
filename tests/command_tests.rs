@@ -212,3 +212,35 @@ async fn test_printf_command() {
     let printf_msg = msg.downcast_ref::<PrintfMsg>().unwrap();
     assert_eq!(printf_msg.0, "Formatted: {}");
 }
+
+#[tokio::test]
+async fn test_empty_batch_returns_none() {
+    let cmd = bubbletea_rs::command::batch(vec![]);
+    assert!(cmd.await.is_none());
+}
+
+#[tokio::test]
+async fn test_msg_cmd_and_perform_helpers() {
+    struct Value(usize);
+
+    let m = bubbletea_rs::command::msg(Value(7)).await.unwrap();
+    assert_eq!(m.downcast_ref::<Value>().unwrap().0, 7);
+
+    let c = bubbletea_rs::command::cmd(async { Some(Box::new(Value(9)) as Msg) })
+        .await
+        .unwrap();
+    assert_eq!(c.downcast_ref::<Value>().unwrap().0, 9);
+
+    let p = bubbletea_rs::command::perform(async { 21usize }, |n| Value(n * 2))
+        .await
+        .unwrap();
+    assert_eq!(p.downcast_ref::<Value>().unwrap().0, 42);
+}
+
+#[tokio::test]
+async fn test_tick_accepts_fnonce() {
+    let owned = String::from("moved-once");
+    let cmd = bubbletea_rs::tick(Duration::ZERO, move |_| Box::new(owned) as Msg);
+    let msg = cmd.await.unwrap();
+    assert_eq!(msg.downcast_ref::<String>().unwrap(), "moved-once");
+}

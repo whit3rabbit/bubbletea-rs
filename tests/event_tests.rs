@@ -144,3 +144,50 @@ fn test_messages_are_send() {
     assert_send::<BlurMsg>();
     assert_send::<Msg>();
 }
+
+#[test]
+fn test_key_msg_helpers_and_reexports() {
+    use bubbletea_rs::{KeyCode, KeyModifiers};
+
+    let q = KeyMsg {
+        key: KeyCode::Char('q'),
+        modifiers: KeyModifiers::NONE,
+    };
+    assert!(q.is_char('q'));
+    assert!(!q.is_ctrl('q'));
+    assert!(!q.has_ctrl());
+    assert!(!q.has_alt());
+    assert!(!q.has_shift());
+
+    let ctrl_c = KeyMsg {
+        key: KeyCode::Char('c'),
+        modifiers: KeyModifiers::CONTROL,
+    };
+    assert!(ctrl_c.is_ctrl('c'));
+    assert!(ctrl_c.is_ctrl('C'));
+    assert!(!ctrl_c.is_char('c'));
+    assert!(ctrl_c.has_ctrl());
+
+    let alt_x = KeyMsg {
+        key: KeyCode::Char('X'),
+        modifiers: KeyModifiers::ALT | KeyModifiers::SHIFT,
+    };
+    assert!(alt_x.is_alt('x'));
+    assert!(alt_x.has_alt());
+    assert!(alt_x.has_shift());
+    assert!(!alt_x.is_char('X'));
+
+    let enter = KeyMsg {
+        key: KeyCode::Enter,
+        modifiers: KeyModifiers::NONE,
+    };
+    assert!(enter.is_enter());
+    assert!(!enter.is_esc());
+
+    let esc = KeyMsg {
+        key: KeyCode::Esc,
+        modifiers: KeyModifiers::NONE,
+    };
+    assert!(esc.is_esc());
+    assert!(!esc.is_enter());
+}

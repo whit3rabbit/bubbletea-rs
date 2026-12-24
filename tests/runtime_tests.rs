@@ -689,3 +689,231 @@ mod suspend {
         assert!(status.success(), "{status}");
     }
 }
+
+#[test]
+fn zero_event_channel_buffer_returns_configuration_error() {
+    match Program::<NotSync>::builder()
+        .without_renderer()
+        .event_channel_buffer(Some(0))
+        .build()
+    {
+        Err(Error::Configuration(msg)) => {
+            assert!(msg.contains("greater than 0"), "unexpected message: {msg}");
+        }
+        Err(other) => panic!("expected Configuration error, got {other:?}"),
+        Ok(_) => panic!("expected Configuration error, got Ok"),
+    }
+}
+
+model!(
+    PrintCmds,
+    Some(command::sequence(vec![
+        command::println("line one".to_string()),
+        command::printf("part ".to_string()),
+        command::printf("two".to_string()),
+        command::quit(),
+    ])),
+    |_: &mut PrintCmds, _: Msg| None
+);
+
+#[tokio::test]
+async fn println_and_printf_commands_write_to_output_writer() {
+    // With renderer (Terminal)
+    let rec = Recorder::default();
+    let program = Program::<PrintCmds>::builder()
+        .signal_handler(false)
+        .output(rec.clone())
+        .build()
+        .unwrap();
+    tokio::time::timeout(LIMIT, program.run())
+        .await
+        .expect("hung")
+        .unwrap();
+    let joined: Vec<u8> = rec.0.lock().unwrap().concat();
+    let text = String::from_utf8_lossy(&joined);
+    assert!(text.contains("line one\r\n"), "missing println: {text:?}");
+    assert!(text.contains("part two"), "missing printf: {text:?}");
+
+    // Without renderer
+    let rec = Recorder::default();
+    let program = Program::<PrintCmds>::builder()
+        .without_renderer()
+        .signal_handler(false)
+        .output(rec.clone())
+        .build()
+        .unwrap();
+    tokio::time::timeout(LIMIT, program.run())
+        .await
+        .expect("hung")
+        .unwrap();
+    let joined: Vec<u8> = rec.0.lock().unwrap().concat();
+    let text = String::from_utf8_lossy(&joined);
+    assert_eq!(text, "line one\npart two");
+}
+
+#[tokio::test]
+async fn kill_and_quit_succeed_when_bounded_channel_is_full() {
+    // kill()
+    let program = Program::<NotSync>::builder()
+        .without_renderer()
+        .signal_handler(false)
+        .event_channel_buffer(Some(1))
+        .build()
+        .unwrap();
+    program.send(Box::new(Tick)).unwrap();
+    assert!(matches!(
+        program.send(Box::new(Tick)),
+        Err(Error::ChannelFull)
+    ));
+    program.kill();
+    let done = tokio::time::timeout(LIMIT, program.run()).await;
+    assert!(matches!(done.expect("hung"), Err(Error::ProgramKilled)));
+
+    // quit()
+    let program = Program::<NotSync>::builder()
+        .without_renderer()
+        .signal_handler(false)
+        .event_channel_buffer(Some(1))
+        .build()
+        .unwrap();
+    program.send(Box::new(Tick)).unwrap();
+    assert!(matches!(
+        program.send(Box::new(Tick)),
+        Err(Error::ChannelFull)
+    ));
+    program.quit();
+    let done = tokio::time::timeout(LIMIT, program.run()).await;
+    assert!(done.expect("hung").is_ok());
+}
+
+#[tokio::test]
+async fn catch_panics_false_propagates_command_panic() {
+    let program = Program::<PanicCmd>::builder()
+        .without_renderer()
+        .signal_handler(false)
+        .catch_panics(false)
+        .build()
+        .unwrap();
+    let done = tokio::time::timeout(LIMIT, tokio::spawn(program.run())).await;
+    match done.expect("hung") {
+        Err(join_err) => assert!(
+            join_err.is_panic(),
+            "expected panic JoinError, got {join_err:?}"
+        ),
+        Ok(res) => panic!("expected task panic, got {:?}", res.err()),
+    }
+}
+
+struct CustomInitModel {
+    value: i32,
+    received: Vec<String>,
+}
+
+impl Model for CustomInitModel {
+    fn init() -> (Self, Option<Cmd>) {
+        panic!("M::init() must not be called when with_model is used");
+    }
+
+    fn update(&mut self, msg: Msg) -> Option<Cmd> {
+        if let Some(s) = msg.downcast_ref::<String>() {
+            self.received.push(s.clone());
+            self.value += 1;
+        }
+        None
+    }
+
+    fn view(&self) -> String {
+        format!("{}", self.value)
+    }
+}
+
+#[tokio::test]
+async fn with_model_and_program_handle_work_end_to_end() {
+    let program = Program::with_model(CustomInitModel {
+        value: 10,
+        received: Vec::new(),
+    })
+    .without_renderer()
+    .signal_handler(false)
+    .build()
+    .unwrap();
+    let handle = program.handle();
+    assert!(!handle.is_finished());
+
+    let task = tokio::spawn(program.run());
+    handle.send_msg("alpha".to_string()).unwrap();
+    handle.send_msg("beta".to_string()).unwrap();
+    handle.quit();
+
+    let model = tokio::time::timeout(LIMIT, task)
+        .await
+        .expect("hung")
+        .unwrap()
+        .unwrap();
+    handle.wait().await;
+    assert!(handle.is_finished());
+    assert_eq!(model.value, 12);
+    assert_eq!(model.received, vec!["alpha", "beta"]);
+}
+
+#[tokio::test]
+async fn with_model_and_cmd_runs_startup_command() {
+    let program = Program::<CustomInitModel>::builder()
+        .with_model_and_cmd(
+            CustomInitModel {
+                value: 100,
+                received: Vec::new(),
+            },
+            Some(command::sequence(vec![
+                command::msg("boot".to_string()),
+                command::quit(),
+            ])),
+        )
+        .without_renderer()
+        .signal_handler(false)
+        .build()
+        .unwrap();
+    let model = tokio::time::timeout(LIMIT, program.run())
+        .await
+        .expect("hung")
+        .unwrap();
+    assert_eq!(model.value, 101);
+    assert_eq!(model.received, vec!["boot"]);
+}
+
+#[tokio::test]
+async fn immediate_commands_fast_path_without_spawning_tasks() {
+    struct FastPath(usize);
+    impl Model for FastPath {
+        fn init() -> (Self, Option<Cmd>) {
+            (Self(0), Some(command::msg(Tick)))
+        }
+        fn update(&mut self, msg: Msg) -> Option<Cmd> {
+            if msg.is::<Tick>() {
+                self.0 += 1;
+                if self.0 < 10 {
+                    return Some(command::msg(Tick));
+                }
+                return Some(command::quit());
+            }
+            None
+        }
+        fn view(&self) -> String {
+            String::new()
+        }
+    }
+
+    let program = Program::<FastPath>::builder()
+        .without_renderer()
+        .signal_handler(false)
+        .memory_monitoring(true)
+        .build()
+        .unwrap();
+    let monitor = program.memory_monitor().unwrap().clone();
+    let model = tokio::time::timeout(LIMIT, program.run())
+        .await
+        .expect("hung")
+        .unwrap();
+    assert_eq!(model.0, 10);
+    assert_eq!(monitor.get_active_tasks(), 0);
+}

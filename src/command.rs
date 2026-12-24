@@ -54,7 +54,20 @@ impl Batch {
 ///
 /// Set by `Program::new()` from `ProgramConfig.environment` and read by
 /// `exec_process` when spawning commands. If unset, no variables are injected.
+///
+/// Prefer passing environment variables via [`crate::ProgramBuilder::with_environment`],
+/// which also updates the active environment for subsequent programs in the
+/// same process.
 pub static COMMAND_ENV: OnceLock<std::collections::HashMap<String, String>> = OnceLock::new();
+
+/// Active environment variables for the most recently built `Program`.
+///
+/// Unlike [`COMMAND_ENV`], which is a `OnceLock` kept for backwards compatibility,
+/// this slot is updated every time a `Program` is built so multiple programs in
+/// the same process can configure distinct environments.
+pub(crate) static ACTIVE_COMMAND_ENV: std::sync::RwLock<
+    Option<std::collections::HashMap<String, String>>,
+> = std::sync::RwLock::new(None);
 
 /// Creates a command that quits the application.
 ///
@@ -90,7 +103,7 @@ pub static COMMAND_ENV: OnceLock<std::collections::HashMap<String, String>> = On
 /// }
 /// ```
 pub fn quit() -> Cmd {
-    Box::pin(async { Some(Box::new(QuitMsg) as Msg) })
+    Box::pin(std::future::ready(Some(Box::new(QuitMsg) as Msg)))
 }
 
 /// Creates a command that kills the application immediately.
@@ -126,7 +139,7 @@ pub fn quit() -> Cmd {
 /// }
 /// ```
 pub fn kill() -> Cmd {
-    Box::pin(async { Some(Box::new(KillMsg) as Msg) })
+    Box::pin(std::future::ready(Some(Box::new(KillMsg) as Msg)))
 }
 
 /// Creates a command that interrupts the application.
@@ -134,7 +147,7 @@ pub fn kill() -> Cmd {
 /// This command sends an `InterruptMsg` to the program, typically used
 /// to signal an external interruption (e.g., Ctrl+C).
 pub fn interrupt() -> Cmd {
-    Box::pin(async { Some(Box::new(InterruptMsg) as Msg) })
+    Box::pin(std::future::ready(Some(Box::new(InterruptMsg) as Msg)))
 }
 
 /// Creates a command that suspends the application.
@@ -147,7 +160,7 @@ pub fn interrupt() -> Cmd {
 /// Windows has no job control. There the program keeps running and the model
 /// receives the same messages right away.
 pub fn suspend() -> Cmd {
-    Box::pin(async { Some(Box::new(SuspendMsg) as Msg) })
+    Box::pin(std::future::ready(Some(Box::new(SuspendMsg) as Msg)))
 }
 
 /// Creates a command that executes a batch of commands concurrently.
@@ -197,9 +210,58 @@ pub fn suspend() -> Cmd {
 /// }
 /// ```
 pub fn batch(cmds: Vec<Cmd>) -> Cmd {
+    if cmds.is_empty() {
+        return Box::pin(std::future::ready(None));
+    }
+    // Don't wait for commands - just wrap them for immediate spawning
+    Box::pin(std::future::ready(Some(Box::new(BatchCmdMsg(cmds)) as Msg)))
+}
+
+/// Wraps a message value directly as a [`Cmd`] without boilerplate.
+///
+/// # Examples
+///
+/// ```
+/// use bubbletea_rs::{command, Msg};
+///
+/// struct LoadedMsg(u32);
+///
+/// let cmd = command::msg(LoadedMsg(42));
+/// # let _ = cmd;
+/// ```
+pub fn msg<M: std::any::Any + Send + 'static>(m: M) -> Cmd {
+    Box::pin(std::future::ready(Some(Box::new(m) as Msg)))
+}
+
+/// Wraps an arbitrary async future returning `Option<Msg>` as a [`Cmd`].
+pub fn cmd<Fut>(fut: Fut) -> Cmd
+where
+    Fut: Future<Output = Option<Msg>> + Send + 'static,
+{
+    Box::pin(fut)
+}
+
+/// Runs an async future and converts its result into a message.
+///
+/// # Examples
+///
+/// ```
+/// use bubbletea_rs::command;
+///
+/// struct Loaded(usize);
+///
+/// let cmd = command::perform(async { 42usize }, Loaded);
+/// # let _ = cmd;
+/// ```
+pub fn perform<Fut, T, F, M>(fut: Fut, f: F) -> Cmd
+where
+    Fut: Future<Output = T> + Send + 'static,
+    F: FnOnce(T) -> M + Send + 'static,
+    M: std::any::Any + Send + 'static,
+{
     Box::pin(async move {
-        // Don't wait for commands - just wrap them for immediate spawning
-        Some(Box::new(BatchCmdMsg(cmds)) as Msg)
+        let value = fut.await;
+        Some(Box::new(f(value)) as Msg)
     })
 }
 
@@ -284,8 +346,8 @@ pub fn sequence(cmds: Vec<Cmd>) -> Cmd {
 /// one message and then completes. It's commonly used for one-shot timers
 /// that can be re-armed in the update method.
 ///
-/// Note: Due to tokio's interval implementation, the first tick is consumed
-/// to ensure the message is sent after a full duration, not immediately.
+/// Uses `tokio::time::sleep(duration)`, so the message is sent after the full
+/// `duration` (and `Duration::ZERO` completes without panicking).
 ///
 /// # Arguments
 ///
@@ -337,7 +399,7 @@ pub fn sequence(cmds: Vec<Cmd>) -> Cmd {
 /// ```
 pub fn tick<F>(duration: Duration, f: F) -> Cmd
 where
-    F: Fn(Duration) -> Msg + Send + 'static,
+    F: FnOnce(Duration) -> Msg + Send + 'static,
 {
     Box::pin(async move {
         tokio::time::sleep(duration).await;
@@ -407,14 +469,14 @@ where
     let timer_id = next_timer_id();
     let cancellation_token = CancellationToken::new();
 
-    Box::pin(async move {
-        Some(Box::new(crate::event::EveryMsgInternal {
+    Box::pin(std::future::ready(Some(
+        Box::new(crate::event::EveryMsgInternal {
             duration,
             func: Box::new(f),
             cancellation_token,
             timer_id,
-        }) as Msg)
-    })
+        }) as Msg,
+    )))
 }
 
 /// Creates a command that produces messages repeatedly at a regular interval with cancellation support.
@@ -496,14 +558,14 @@ where
     let timer_id = next_timer_id();
     let cancellation_token = CancellationToken::new();
 
-    let cmd = Box::pin(async move {
-        Some(Box::new(crate::event::EveryMsgInternal {
+    let cmd = Box::pin(std::future::ready(Some(
+        Box::new(crate::event::EveryMsgInternal {
             duration,
             func: Box::new(f),
             cancellation_token,
             timer_id,
-        }) as Msg)
-    });
+        }) as Msg,
+    )));
 
     (cmd, timer_id)
 }
@@ -571,12 +633,20 @@ where
 /// ```
 pub fn exec_process<F>(cmd: StdCommand, f: F) -> Cmd
 where
-    F: Fn(Result<std::process::Output, std::io::Error>) -> Msg + Send + 'static,
+    F: FnOnce(Result<std::process::Output, std::io::Error>) -> Msg + Send + 'static,
 {
     Box::pin(async move {
-        // Apply configured environment variables, if any
+        // Apply configured environment variables, if any.
         let mut cmd = cmd;
-        if let Some(env) = crate::command::COMMAND_ENV.get() {
+        let active_env = crate::command::ACTIVE_COMMAND_ENV
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        if let Some(env) = active_env {
+            for (k, v) in env.iter() {
+                cmd.env(k, v);
+            }
+        } else if let Some(env) = crate::command::COMMAND_ENV.get() {
             for (k, v) in env.iter() {
                 cmd.env(k, v);
             }
@@ -621,7 +691,7 @@ where
 /// }
 /// ```
 pub fn enter_alt_screen() -> Cmd {
-    Box::pin(async { Some(Box::new(EnterAltScreenMsg) as Msg) })
+    Box::pin(std::future::ready(Some(Box::new(EnterAltScreenMsg) as Msg)))
 }
 
 /// Creates a command that exits the alternate screen buffer.
@@ -629,7 +699,7 @@ pub fn enter_alt_screen() -> Cmd {
 /// This command sends an `ExitAltScreenMsg` to the program, which will cause
 /// the terminal to switch back from the alternate screen buffer.
 pub fn exit_alt_screen() -> Cmd {
-    Box::pin(async { Some(Box::new(ExitAltScreenMsg) as Msg) })
+    Box::pin(std::future::ready(Some(Box::new(ExitAltScreenMsg) as Msg)))
 }
 
 /// Creates a command that enables mouse cell motion reporting.
@@ -638,7 +708,9 @@ pub fn exit_alt_screen() -> Cmd {
 /// report clicks, the wheel, and movement while a button is held. For hovering
 /// as well, use [`enable_mouse_all_motion`].
 pub fn enable_mouse_cell_motion() -> Cmd {
-    Box::pin(async { Some(Box::new(EnableMouseCellMotionMsg) as Msg) })
+    Box::pin(std::future::ready(Some(
+        Box::new(EnableMouseCellMotionMsg) as Msg
+    )))
 }
 
 /// Creates a command that enables all mouse motion reporting.
@@ -646,7 +718,9 @@ pub fn enable_mouse_cell_motion() -> Cmd {
 /// This command sends an `EnableMouseAllMotionMsg` to the program, which will
 /// enable all mouse events in the terminal.
 pub fn enable_mouse_all_motion() -> Cmd {
-    Box::pin(async { Some(Box::new(EnableMouseAllMotionMsg) as Msg) })
+    Box::pin(std::future::ready(Some(
+        Box::new(EnableMouseAllMotionMsg) as Msg
+    )))
 }
 
 /// Creates a command that disables mouse reporting.
@@ -654,7 +728,7 @@ pub fn enable_mouse_all_motion() -> Cmd {
 /// This command sends a `DisableMouseMsg` to the program, which will disable
 /// all mouse events in the terminal.
 pub fn disable_mouse() -> Cmd {
-    Box::pin(async { Some(Box::new(DisableMouseMsg) as Msg) })
+    Box::pin(std::future::ready(Some(Box::new(DisableMouseMsg) as Msg)))
 }
 
 /// Creates a command that enables focus reporting.
@@ -662,7 +736,9 @@ pub fn disable_mouse() -> Cmd {
 /// This command sends an `EnableReportFocusMsg` to the program, which will
 /// enable focus events in the terminal.
 pub fn enable_report_focus() -> Cmd {
-    Box::pin(async { Some(Box::new(EnableReportFocusMsg) as Msg) })
+    Box::pin(std::future::ready(Some(
+        Box::new(EnableReportFocusMsg) as Msg
+    )))
 }
 
 /// Creates a command that disables focus reporting.
@@ -670,7 +746,9 @@ pub fn enable_report_focus() -> Cmd {
 /// This command sends a `DisableReportFocusMsg` to the program, which will
 /// disable focus events in the terminal.
 pub fn disable_report_focus() -> Cmd {
-    Box::pin(async { Some(Box::new(DisableReportFocusMsg) as Msg) })
+    Box::pin(std::future::ready(Some(
+        Box::new(DisableReportFocusMsg) as Msg
+    )))
 }
 
 /// Creates a command that enables bracketed paste mode.
@@ -679,7 +757,9 @@ pub fn disable_report_focus() -> Cmd {
 /// enable bracketed paste mode in the terminal. This helps distinguish pasted
 /// text from typed text.
 pub fn enable_bracketed_paste() -> Cmd {
-    Box::pin(async { Some(Box::new(EnableBracketedPasteMsg) as Msg) })
+    Box::pin(std::future::ready(Some(
+        Box::new(EnableBracketedPasteMsg) as Msg
+    )))
 }
 
 /// Creates a command that disables bracketed paste mode.
@@ -687,7 +767,9 @@ pub fn enable_bracketed_paste() -> Cmd {
 /// This command sends a `DisableBracketedPasteMsg` to the program, which will
 /// disable bracketed paste mode in the terminal.
 pub fn disable_bracketed_paste() -> Cmd {
-    Box::pin(async { Some(Box::new(DisableBracketedPasteMsg) as Msg) })
+    Box::pin(std::future::ready(Some(
+        Box::new(DisableBracketedPasteMsg) as Msg
+    )))
 }
 
 /// Creates a command that shows the terminal cursor.
@@ -695,7 +777,7 @@ pub fn disable_bracketed_paste() -> Cmd {
 /// This command sends a `ShowCursorMsg` to the program, which will make the
 /// terminal cursor visible.
 pub fn show_cursor() -> Cmd {
-    Box::pin(async { Some(Box::new(ShowCursorMsg) as Msg) })
+    Box::pin(std::future::ready(Some(Box::new(ShowCursorMsg) as Msg)))
 }
 
 /// Creates a command that hides the terminal cursor.
@@ -703,7 +785,7 @@ pub fn show_cursor() -> Cmd {
 /// This command sends a `HideCursorMsg` to the program, which will make the
 /// terminal cursor invisible.
 pub fn hide_cursor() -> Cmd {
-    Box::pin(async { Some(Box::new(HideCursorMsg) as Msg) })
+    Box::pin(std::future::ready(Some(Box::new(HideCursorMsg) as Msg)))
 }
 
 /// Creates a command that clears the terminal screen.
@@ -711,7 +793,7 @@ pub fn hide_cursor() -> Cmd {
 /// This command sends a `ClearScreenMsg` to the program, which will clear
 /// all content from the terminal screen.
 pub fn clear_screen() -> Cmd {
-    Box::pin(async { Some(Box::new(ClearScreenMsg) as Msg) })
+    Box::pin(std::future::ready(Some(Box::new(ClearScreenMsg) as Msg)))
 }
 
 /// Creates a command that requests the current window size.
@@ -751,7 +833,9 @@ pub fn clear_screen() -> Cmd {
 /// }
 /// ```
 pub fn window_size() -> Cmd {
-    Box::pin(async { Some(Box::new(RequestWindowSizeMsg) as Msg) })
+    Box::pin(std::future::ready(Some(
+        Box::new(RequestWindowSizeMsg) as Msg
+    )))
 }
 
 /// Creates a command that prints a line to the terminal.
@@ -795,7 +879,7 @@ pub fn window_size() -> Cmd {
 /// }
 /// ```
 pub fn println(s: String) -> Cmd {
-    Box::pin(async move { Some(Box::new(PrintMsg(s)) as Msg) })
+    Box::pin(std::future::ready(Some(Box::new(PrintMsg(s)) as Msg)))
 }
 
 /// Creates a command that prints formatted text to the terminal.
@@ -803,7 +887,7 @@ pub fn println(s: String) -> Cmd {
 /// This command sends a `PrintfMsg` to the program, which will print the
 /// provided formatted string to the terminal.
 pub fn printf(s: String) -> Cmd {
-    Box::pin(async move { Some(Box::new(PrintfMsg(s)) as Msg) })
+    Box::pin(std::future::ready(Some(Box::new(PrintfMsg(s)) as Msg)))
 }
 
 /// Creates a command that sets the terminal window title.
@@ -855,7 +939,9 @@ pub fn printf(s: String) -> Cmd {
 /// }
 /// ```
 pub fn set_window_title(title: String) -> Cmd {
-    Box::pin(async move { Some(Box::new(crate::event::SetWindowTitleMsg(title)) as Msg) })
+    Box::pin(std::future::ready(Some(
+        Box::new(crate::event::SetWindowTitleMsg(title)) as Msg,
+    )))
 }
 
 /// Creates a command that cancels a specific timer.
@@ -911,7 +997,9 @@ pub fn set_window_title(title: String) -> Cmd {
 /// }
 /// ```
 pub fn cancel_timer(timer_id: u64) -> Cmd {
-    Box::pin(async move { Some(Box::new(crate::event::CancelTimerMsg { timer_id }) as Msg) })
+    Box::pin(std::future::ready(Some(
+        Box::new(crate::event::CancelTimerMsg { timer_id }) as Msg,
+    )))
 }
 
 /// Creates a command that cancels all active timers.
@@ -919,5 +1007,7 @@ pub fn cancel_timer(timer_id: u64) -> Cmd {
 /// This command sends a `CancelAllTimersMsg` to the program, which will stop
 /// all currently running timers.
 pub fn cancel_all_timers() -> Cmd {
-    Box::pin(async move { Some(Box::new(crate::event::CancelAllTimersMsg) as Msg) })
+    Box::pin(std::future::ready(Some(
+        Box::new(crate::event::CancelAllTimersMsg) as Msg,
+    )))
 }

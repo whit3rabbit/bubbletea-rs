@@ -8,8 +8,8 @@
 //!
 //! The `bubbletea-rs` library follows Rust's idiomatic error handling patterns. All
 //! fallible operations return `Result<T, Error>` where `Error` is the main error type
-//! defined in this module. The library uses the `thiserror` crate to provide clear
-//! error messages and convenient error conversions.
+//! defined in this module. The `Error` enum implements `Display`, `std::error::Error`,
+//! and `From` conversions directly to provide clear error messages with minimal dependencies.
 //!
 //! # Common Usage Patterns
 //!

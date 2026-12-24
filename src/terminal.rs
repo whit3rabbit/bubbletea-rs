@@ -283,6 +283,23 @@ pub trait TerminalInterface {
     ///
     /// Returns an error if the screen cannot be cleared.
     async fn clear(&mut self) -> Result<(), Error>;
+    /// Print a line directly to the terminal output, bypassing the renderer.
+    ///
+    /// Implementations should append a newline (using `\r\n` when in raw mode)
+    /// and mark the screen state as invalidated so the next frame redraws cleanly.
+    /// Does nothing by default so existing implementations keep compiling.
+    async fn print_line(&mut self, _text: &str) -> Result<(), Error> {
+        Ok(())
+    }
+    /// Print pre-formatted text directly to the terminal output without adding
+    /// a trailing newline, bypassing the renderer.
+    ///
+    /// Implementations should mark the screen state as invalidated so the next
+    /// frame redraws cleanly. Does nothing by default so existing
+    /// implementations keep compiling.
+    async fn print_formatted(&mut self, _text: &str) -> Result<(), Error> {
+        Ok(())
+    }
     /// Forget what is on screen, so the next frame is drawn in full.
     ///
     /// Needed after something else changed the screen, such as a resize.
@@ -476,17 +493,47 @@ impl Terminal {
             if i > 0 {
                 self.render_buffer.extend_from_slice(b"\r\n");
             }
-            self.render_buffer.extend_from_slice(line.as_bytes());
+            self.render_buffer
+                .extend_from_slice(strip_cr(line).as_bytes());
         }
 
         Ok(size
             .filter(|&(width, _)| {
-                ansi_supported() && content.split('\n').all(|l| is_one_row(l, width))
+                ansi_supported() && content.split('\n').all(|l| is_one_row(strip_cr(l), width))
             })
             .map(|size| Frame {
                 content: content.to_owned(),
                 size,
             }))
+    }
+
+    /// Writes raw text directly to the custom writer or stdout, normalizing
+    /// newlines to `\r\n` for terminal output and invalidating the cached frame.
+    async fn write_raw_text(&mut self, text: &str, append_newline: bool) -> Result<(), Error> {
+        self.render_buffer.clear();
+        for (i, line) in text.split('\n').enumerate() {
+            if i > 0 {
+                self.render_buffer.extend_from_slice(b"\r\n");
+            }
+            let line = line.strip_suffix('\r').unwrap_or(line);
+            self.render_buffer.extend_from_slice(line.as_bytes());
+        }
+        if append_newline {
+            self.render_buffer.extend_from_slice(b"\r\n");
+        }
+        if let Some(writer) = &self.output_writer {
+            use tokio::io::AsyncWriteExt;
+            let mut writer = writer.lock().await;
+            writer.write_all(&self.render_buffer).await?;
+            writer.flush().await?;
+        } else {
+            let mut out = io::stdout().lock();
+            out.write_all(&self.render_buffer)?;
+            out.flush()?;
+        }
+        self.last_frame = None;
+        self.full_clear = true;
+        Ok(())
     }
 }
 
@@ -505,40 +552,61 @@ fn ansi_supported() -> bool {
     true
 }
 
+/// Strips a single trailing `\r` from a line so `\r\n` endings normalize cleanly.
+#[inline]
+fn strip_cr(line: &str) -> &str {
+    line.strip_suffix('\r').unwrap_or(line)
+}
+
 /// Writes the lines of `new` that differ from `old`, which is on screen. Leaves
 /// the cursor after the last line, where drawing the whole frame would.
 ///
 /// Returns `false`, having written nothing, if that needs a whole frame.
 fn draw_changes(out: &mut Vec<u8>, old: &str, new: &str, width: u16) -> bool {
-    let old: Vec<&str> = old.split('\n').collect();
-    let new: Vec<&str> = new.split('\n').collect();
-    let changed = |row: usize| old.get(row) != Some(&new[row]);
-    // Unchanged lines were checked when they were first drawn.
-    if (0..new.len()).any(|row| changed(row) && !is_one_row(new[row], width)) {
-        return false;
-    }
+    let mut old_iter = old.split('\n').map(strip_cr);
+    let mut old_len = 0usize;
+    let mut new_len = 0usize;
+    let mut last_line = "";
+    let mut last_changed = false;
 
-    // Clears before writing: after a line as wide as the screen the cursor is
-    // still on the last column, and clearing would erase what is there.
-    let draw_row = |out: &mut Vec<u8>, row: usize| {
-        out.extend_from_slice(format!("\x1b[{};1H\x1b[K{}", row + 1, new[row]).as_bytes());
-    };
-    let last = new.len() - 1;
+    for new_line in new.split('\n').map(strip_cr) {
+        let old_line = old_iter.next();
+        if old_line.is_some() {
+            old_len += 1;
+        }
+        let changed = old_line != Some(new_line);
+        // Unchanged lines were checked when they were first drawn.
+        if changed && !is_one_row(new_line, width) {
+            return false;
+        }
+        new_len += 1;
+        last_line = new_line;
+        last_changed = changed;
+    }
+    old_len += old_iter.count();
+
+    let last = new_len - 1;
     // Restoring the cursor after a line that fills its row is not exact: some
     // terminals put it on the last character instead of behind it.
-    let fills_row = !is_one_row(new[last], width.saturating_sub(1));
-    let draw_last = old.len() != new.len() || changed(last) || fills_row;
+    let fills_row = !is_one_row(last_line, width.saturating_sub(1));
+    let draw_last = old_len != new_len || last_changed || fills_row;
     if !draw_last {
         out.extend_from_slice(b"\x1b7"); // Save the cursor position
     }
-    for row in (0..last).filter(|&row| changed(row)) {
-        draw_row(out, row);
+
+    let mut old_iter = old.split('\n').map(strip_cr);
+    for (row, new_line) in new.split('\n').map(strip_cr).enumerate().take(last) {
+        if old_iter.next() != Some(new_line) {
+            // Clears before writing: after a line as wide as the screen the cursor
+            // is still on the last column, and clearing would erase what is there.
+            let _ = write!(out, "\x1b[{};1H\x1b[K{}", row + 1, new_line);
+        }
     }
-    if old.len() > new.len() {
-        out.extend_from_slice(format!("\x1b[{};1H\x1b[J", new.len() + 1).as_bytes());
+    if old_len > new_len {
+        let _ = write!(out, "\x1b[{};1H\x1b[J", new_len + 1);
     }
     if draw_last {
-        draw_row(out, last);
+        let _ = write!(out, "\x1b[{};1H\x1b[K{}", last + 1, last_line);
     } else {
         out.extend_from_slice(b"\x1b8"); // Restore it
     }
@@ -564,6 +632,12 @@ fn is_one_row(line: &str, width: u16) -> bool {
                 else {
                     return false;
                 };
+                if !params
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || b == b';' || b == b':')
+                {
+                    return false;
+                }
                 styles = open_styles(styles, params);
                 chars = rest[end + 1..].chars();
                 0
@@ -591,7 +665,18 @@ fn open_styles(mut open: u32, params: &str) -> u32 {
             Some((code, _)) => (code, true),
             None => (param, false),
         };
-        match code.parse().unwrap_or(0) {
+        let parsed = if code.is_empty() {
+            0
+        } else {
+            match code.parse::<u32>() {
+                Ok(n) => n,
+                Err(_) => {
+                    open |= 1;
+                    continue;
+                }
+            }
+        };
+        match parsed {
             0 => open = 0,
             1 | 2 => open |= 1 << 2,
             code @ 3..=9 => open |= 1 << if code == 6 { 5 } else { code },
@@ -642,7 +727,9 @@ impl TerminalInterface for Terminal {
 
     async fn enter_raw_mode(&mut self) -> Result<(), Error> {
         if !self.raw_mode {
-            terminal::enable_raw_mode()?;
+            if self.output_writer.is_none() {
+                terminal::enable_raw_mode()?;
+            }
             self.raw_mode = true;
             self.full_clear = true;
         }
@@ -651,7 +738,9 @@ impl TerminalInterface for Terminal {
 
     async fn exit_raw_mode(&mut self) -> Result<(), Error> {
         if self.raw_mode {
-            terminal::disable_raw_mode()?;
+            if self.output_writer.is_none() {
+                terminal::disable_raw_mode()?;
+            }
             self.raw_mode = false;
         }
         Ok(())
@@ -659,10 +748,12 @@ impl TerminalInterface for Terminal {
 
     async fn enter_alt_screen(&mut self) -> Result<(), Error> {
         if !self.alt_screen {
-            execute!(io::stdout(), EnterAlternateScreen)?;
-            // Clear the alternate screen buffer immediately after entering
-            execute!(io::stdout(), terminal::Clear(terminal::ClearType::All))?;
-            io::stdout().flush()?;
+            if self.output_writer.is_none() {
+                execute!(io::stdout(), EnterAlternateScreen)?;
+                // Clear the alternate screen buffer immediately after entering
+                execute!(io::stdout(), terminal::Clear(terminal::ClearType::All))?;
+                io::stdout().flush()?;
+            }
             self.alt_screen = true;
             self.full_clear = true;
         }
@@ -671,8 +762,10 @@ impl TerminalInterface for Terminal {
 
     async fn exit_alt_screen(&mut self) -> Result<(), Error> {
         if self.alt_screen {
-            execute!(io::stdout(), LeaveAlternateScreen)?;
-            io::stdout().flush()?;
+            if self.output_writer.is_none() {
+                execute!(io::stdout(), LeaveAlternateScreen)?;
+                io::stdout().flush()?;
+            }
             self.alt_screen = false;
             self.full_clear = true;
         }
@@ -681,7 +774,9 @@ impl TerminalInterface for Terminal {
 
     async fn enable_mouse(&mut self) -> Result<(), Error> {
         if !matches!(self.mouse_motion, MouseMotion::All) {
-            execute!(io::stdout(), EnableMouseCapture)?;
+            if self.output_writer.is_none() {
+                execute!(io::stdout(), EnableMouseCapture)?;
+            }
             self.mouse_motion = MouseMotion::All;
         }
         Ok(())
@@ -697,9 +792,11 @@ impl TerminalInterface for Terminal {
         // mouse reports altogether.
         #[cfg(not(windows))]
         if !matches!(self.mouse_motion, MouseMotion::Cell) {
-            let mut out = io::stdout().lock();
-            out.write_all(b"\x1b[?1003l\x1b[?1000h\x1b[?1002h\x1b[?1015h\x1b[?1006h")?;
-            out.flush()?;
+            if self.output_writer.is_none() {
+                let mut out = io::stdout().lock();
+                out.write_all(b"\x1b[?1003l\x1b[?1000h\x1b[?1002h\x1b[?1015h\x1b[?1006h")?;
+                out.flush()?;
+            }
             self.mouse_motion = MouseMotion::Cell;
         }
         Ok(())
@@ -711,7 +808,9 @@ impl TerminalInterface for Terminal {
 
     async fn disable_mouse(&mut self) -> Result<(), Error> {
         if !matches!(self.mouse_motion, MouseMotion::None) {
-            execute!(io::stdout(), DisableMouseCapture)?;
+            if self.output_writer.is_none() {
+                execute!(io::stdout(), DisableMouseCapture)?;
+            }
             self.mouse_motion = MouseMotion::None;
         }
         Ok(())
@@ -719,7 +818,9 @@ impl TerminalInterface for Terminal {
 
     async fn enable_focus_reporting(&mut self) -> Result<(), Error> {
         if !self.focus_reporting {
-            execute!(io::stdout(), EnableFocusChange)?;
+            if self.output_writer.is_none() {
+                execute!(io::stdout(), EnableFocusChange)?;
+            }
             self.focus_reporting = true;
         }
         Ok(())
@@ -727,7 +828,9 @@ impl TerminalInterface for Terminal {
 
     async fn disable_focus_reporting(&mut self) -> Result<(), Error> {
         if self.focus_reporting {
-            execute!(io::stdout(), DisableFocusChange)?;
+            if self.output_writer.is_none() {
+                execute!(io::stdout(), DisableFocusChange)?;
+            }
             self.focus_reporting = false;
         }
         Ok(())
@@ -735,7 +838,9 @@ impl TerminalInterface for Terminal {
 
     async fn enable_bracketed_paste(&mut self) -> Result<(), Error> {
         if !self.bracketed_paste {
-            execute!(io::stdout(), EnableBracketedPaste)?;
+            if self.output_writer.is_none() {
+                execute!(io::stdout(), EnableBracketedPaste)?;
+            }
             self.bracketed_paste = true;
         }
         Ok(())
@@ -743,7 +848,9 @@ impl TerminalInterface for Terminal {
 
     async fn disable_bracketed_paste(&mut self) -> Result<(), Error> {
         if self.bracketed_paste {
-            execute!(io::stdout(), DisableBracketedPaste)?;
+            if self.output_writer.is_none() {
+                execute!(io::stdout(), DisableBracketedPaste)?;
+            }
             self.bracketed_paste = false;
         }
         Ok(())
@@ -751,7 +858,9 @@ impl TerminalInterface for Terminal {
 
     async fn show_cursor(&mut self) -> Result<(), Error> {
         if !self.cursor_visible {
-            execute!(io::stdout(), Show)?;
+            if self.output_writer.is_none() {
+                execute!(io::stdout(), Show)?;
+            }
             self.cursor_visible = true;
         }
         Ok(())
@@ -759,7 +868,9 @@ impl TerminalInterface for Terminal {
 
     async fn hide_cursor(&mut self) -> Result<(), Error> {
         if self.cursor_visible {
-            execute!(io::stdout(), Hide)?;
+            if self.output_writer.is_none() {
+                execute!(io::stdout(), Hide)?;
+            }
             self.cursor_visible = false;
         }
         Ok(())
@@ -767,12 +878,25 @@ impl TerminalInterface for Terminal {
 
     async fn clear(&mut self) -> Result<(), Error> {
         self.full_clear = true;
-        execute!(io::stdout(), terminal::Clear(terminal::ClearType::All))?;
+        self.last_frame = None;
+        if self.output_writer.is_none() {
+            execute!(io::stdout(), terminal::Clear(terminal::ClearType::All))?;
+        }
         Ok(())
     }
 
+    async fn print_line(&mut self, text: &str) -> Result<(), Error> {
+        self.write_raw_text(text, true).await
+    }
+
+    async fn print_formatted(&mut self, text: &str) -> Result<(), Error> {
+        self.write_raw_text(text, false).await
+    }
+
     async fn set_window_title(&mut self, title: &str) -> Result<(), Error> {
-        execute!(io::stdout(), terminal::SetTitle(title))?;
+        if self.output_writer.is_none() {
+            execute!(io::stdout(), terminal::SetTitle(title))?;
+        }
         Ok(())
     }
 
@@ -829,6 +953,9 @@ fn last_lines(content: &str, height: usize) -> &str {
 
 impl Drop for Terminal {
     fn drop(&mut self) {
+        if self.output_writer.is_some() {
+            return;
+        }
         if !self.cursor_visible {
             let _ = execute!(io::stdout(), Show);
         }
@@ -943,6 +1070,25 @@ impl TerminalInterface for DummyTerminal {
         Ok(())
     }
     async fn clear(&mut self) -> Result<(), Error> {
+        Ok(())
+    }
+    async fn print_line(&mut self, text: &str) -> Result<(), Error> {
+        if let Some(writer) = &mut self.output_writer {
+            use tokio::io::AsyncWriteExt;
+            let mut writer = writer.lock().await;
+            writer.write_all(text.as_bytes()).await?;
+            writer.write_all(b"\n").await?;
+            writer.flush().await?;
+        }
+        Ok(())
+    }
+    async fn print_formatted(&mut self, text: &str) -> Result<(), Error> {
+        if let Some(writer) = &mut self.output_writer {
+            use tokio::io::AsyncWriteExt;
+            let mut writer = writer.lock().await;
+            writer.write_all(text.as_bytes()).await?;
+            writer.flush().await?;
+        }
         Ok(())
     }
     async fn render(&mut self, content: &str) -> Result<(), Error> {
@@ -1207,6 +1353,10 @@ mod tests {
             "\x1b[53moverlined\x1b[39m",
             "\x1b[2Aup",
             "\x1b]8;;http://m\x07link\x1b]8;;\x07",
+            "\x1b[31mred\x1b[?0m",
+            "\x1b[31mred\x1b[>4;2m",
+            "\x1b[31mred\x1b[=1m",
+            "\x1b[31mred\x1b[foom",
             "\x1b",
         ] {
             assert!(!is_one_row(not_ok, 12), "{not_ok:?}");
@@ -1222,5 +1372,15 @@ mod tests {
         assert_eq!(last_lines("a\nb\n", 2), "b\n");
         assert_eq!(last_lines("", 1), "");
         assert_eq!(last_lines("a\nb", 0), "a\nb");
+    }
+
+    #[test]
+    fn crlf_views_normalize_and_diff_in_place() {
+        let mut t = terminal();
+        assert!(frame(&mut t, "one\r\ntwo\r\nthree", SIZE).ends_with(b"one\r\ntwo\r\nthree"));
+        assert_eq!(
+            frame(&mut t, "one\r\n2\r\nthree", SIZE),
+            b"\x1b7\x1b[2;1H\x1b[K2\x1b8"
+        );
     }
 }

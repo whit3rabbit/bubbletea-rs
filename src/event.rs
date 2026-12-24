@@ -96,6 +96,20 @@ impl EventSender {
         }
     }
 
+    /// Tries to send a message without blocking, returning it on failure so the
+    /// caller can fall back to an async `send_wait` when a bounded channel is full.
+    pub(crate) fn try_send_or_return(&self, msg: Msg) -> Result<(), (crate::Error, Msg)> {
+        match self {
+            EventSender::Unbounded(tx) => {
+                tx.send(msg).map_err(|e| (crate::Error::ChannelClosed, e.0))
+            }
+            EventSender::Bounded(tx) => tx.try_send(msg).map_err(|e| match e {
+                mpsc::error::TrySendError::Full(m) => (crate::Error::ChannelFull, m),
+                mpsc::error::TrySendError::Closed(m) => (crate::Error::ChannelClosed, m),
+            }),
+        }
+    }
+
     /// Check if the sender is closed.
     ///
     /// Returns `true` if the receiver side of the channel has been dropped,
@@ -264,6 +278,17 @@ impl EventReceiver {
             EventReceiver::Bounded(rx) => rx.recv().await,
         }
     }
+
+    /// Polls for the next message from the channel without allocating a recv future.
+    pub(crate) fn poll_recv(
+        &mut self,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Msg>> {
+        match self {
+            EventReceiver::Unbounded(rx) => rx.poll_recv(cx),
+            EventReceiver::Bounded(rx) => rx.poll_recv(cx),
+        }
+    }
 }
 
 /// Global event sender set by Program on startup so commands can emit messages
@@ -329,6 +354,56 @@ pub struct KeyMsg {
     pub key: crossterm::event::KeyCode,
     /// The `crossterm::event::KeyModifiers` active during the key press.
     pub modifiers: crossterm::event::KeyModifiers,
+}
+
+impl KeyMsg {
+    /// Returns `true` if this event matches the plain character `c` (without Ctrl or Alt).
+    pub fn is_char(&self, c: char) -> bool {
+        self.key == crossterm::event::KeyCode::Char(c)
+            && !self.modifiers.intersects(
+                crossterm::event::KeyModifiers::CONTROL | crossterm::event::KeyModifiers::ALT,
+            )
+    }
+
+    /// Returns `true` if this event is `Ctrl+<c>` (case-insensitive for ASCII letters).
+    pub fn is_ctrl(&self, c: char) -> bool {
+        self.modifiers
+            .contains(crossterm::event::KeyModifiers::CONTROL)
+            && matches!(self.key, crossterm::event::KeyCode::Char(ch) if ch.eq_ignore_ascii_case(&c))
+    }
+
+    /// Returns `true` if this event is `Alt+<c>` (case-insensitive for ASCII letters).
+    pub fn is_alt(&self, c: char) -> bool {
+        self.modifiers.contains(crossterm::event::KeyModifiers::ALT)
+            && matches!(self.key, crossterm::event::KeyCode::Char(ch) if ch.eq_ignore_ascii_case(&c))
+    }
+
+    /// Returns `true` if the `Enter` key was pressed.
+    pub fn is_enter(&self) -> bool {
+        self.key == crossterm::event::KeyCode::Enter
+    }
+
+    /// Returns `true` if the `Esc` key was pressed.
+    pub fn is_esc(&self) -> bool {
+        self.key == crossterm::event::KeyCode::Esc
+    }
+
+    /// Returns `true` if the `Control` modifier is active.
+    pub fn has_ctrl(&self) -> bool {
+        self.modifiers
+            .contains(crossterm::event::KeyModifiers::CONTROL)
+    }
+
+    /// Returns `true` if the `Alt` modifier is active.
+    pub fn has_alt(&self) -> bool {
+        self.modifiers.contains(crossterm::event::KeyModifiers::ALT)
+    }
+
+    /// Returns `true` if the `Shift` modifier is active.
+    pub fn has_shift(&self) -> bool {
+        self.modifiers
+            .contains(crossterm::event::KeyModifiers::SHIFT)
+    }
 }
 
 /// A message indicating a mouse input event.

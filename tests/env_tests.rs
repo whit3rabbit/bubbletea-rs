@@ -23,8 +23,11 @@ impl Model for DummyModel {
 #[derive(Debug)]
 struct EnvOut(String);
 
+static ENV_TEST_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 #[tokio::test]
 async fn test_exec_process_uses_configured_environment() {
+    let _guard = ENV_TEST_LOCK.lock().await;
     // Arrange: build a Program that sets COMMAND_ENV
     let mut env = HashMap::new();
     env.insert("MY_VAR".to_string(), "hello-world".to_string());
@@ -65,4 +68,42 @@ async fn test_exec_process_uses_configured_environment() {
     // Assert: downcast and compare
     let out = msg.downcast_ref::<EnvOut>().expect("EnvOut msg");
     assert_eq!(out.0, "hello-world");
+}
+
+#[tokio::test]
+async fn test_consecutive_programs_override_command_environment() {
+    let _guard = ENV_TEST_LOCK.lock().await;
+
+    for expected in ["first-env", "second-env"] {
+        let mut env = HashMap::new();
+        env.insert("BUBBLETEA_MULTI_ENV".to_string(), expected.to_string());
+        let _program: Program<DummyModel> = Program::<DummyModel>::builder()
+            .without_renderer()
+            .with_environment(env)
+            .build()
+            .expect("program build");
+
+        #[cfg(windows)]
+        let cmd = {
+            let mut c = StdCommand::new("cmd");
+            c.args(["/C", "echo %BUBBLETEA_MULTI_ENV%"]);
+            c
+        };
+        #[cfg(not(windows))]
+        let cmd = {
+            let mut c = StdCommand::new("sh");
+            c.args(["-c", "printf %s \"$BUBBLETEA_MULTI_ENV\""]);
+            c
+        };
+
+        let msg = command::exec_process(cmd, |res| match res {
+            Ok(out) => Box::new(EnvOut(
+                String::from_utf8_lossy(&out.stdout).trim().to_string(),
+            )) as Msg,
+            Err(e) => Box::new(EnvOut(format!("ERR:{e}"))) as Msg,
+        })
+        .await
+        .expect("exec_process produced a message");
+        assert_eq!(msg.downcast_ref::<EnvOut>().unwrap().0, expected);
+    }
 }

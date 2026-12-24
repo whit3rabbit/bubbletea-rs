@@ -4,6 +4,36 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+- `Program::with_model()`, `ProgramBuilder::with_model()`, and `ProgramBuilder::with_model_and_cmd()` to start a program with pre-constructed state without globals
+- `ProgramHandle` (from `Program::handle()`) with `send()`, `send_msg()`, `quit()`, `kill()`, `is_finished()`, and `wait()`
+- `Program::send_msg()` convenience method for typed messages
+- `command::msg()`, `command::cmd()`, and `command::perform()` helpers
+- `KeyMsg` convenience methods: `is_char()`, `is_ctrl()`, `is_alt()`, `is_enter()`, `is_esc()`, `has_ctrl()`, `has_alt()`, `has_shift()`
+- Re-exported `KeyCode`, `KeyModifiers`, `MouseButton`, and `MouseEventKind` at the crate root and in `prelude` (plus `ProgramHandle`, `batch`, `cmd`, `msg`, `perform`, `quit`, `sequence`, `tick`)
+- `TerminalInterface::print_line()` and `TerminalInterface::print_formatted()` (with default no-op implementations for backwards compatibility)
+
+### Changed
+- Dropped `tokio/full` and `tokio/macros` from normal dependencies; replaced all `tokio::select!` sites with zero-macro `poll_fn` combinators (removing `socket2` and `tokio-macros` from the dependency tree)
+- Zero-allocation diff rendering in `Terminal::draw_changes()` and `\r\n` normalization for views
+- Reused a single pinned `tokio::time::Sleep` in the event loop instead of re-registering timers per message
+- Immediate commands use `std::future::ready` and fast-path via synchronous polling in `Program::run()` without spawning a Tokio task; empty `batch(vec![])` returns `None`
+- `command::tick()` and `command::exec_process()` accept `FnOnce` closures
+
+### Fixed
+- `command::println()` and `command::printf()` now output via the terminal/custom writer and invalidate cached frames; `Program::println()` and `Program::printf()` honor `output_writer` and `without_renderer()`
+- `log_to_file()` now installs a minimal std-only `FileLogger` and writes/flushes log records to disk
+- `Program::kill()` and `Program::quit()` use out-of-band tokens so they cannot be dropped when the bounded event channel is full
+- `ProgramBuilder::event_channel_buffer(Some(0)).build()` returns `Err(Error::Configuration(_))` instead of panicking
+- `with_environment()` now updates an active `RwLock` so consecutive `Program`s in the same process can configure distinct environments
+- Command panics now propagate when `catch_panics(false)` instead of being swallowed
+- `Terminal::is_one_row()` / `open_styles()` now reject non-SGR, private, and malformed CSI sequences ending in `m`
+- Custom `output_writer` mode in `Terminal` and `Drop` no longer mutates the process's real TTY or `stdout`
+- `release_terminal()` disables raw mode last and runs all teardown steps even if one fails
+- `apply_terminal_msg()` only updates tracked state when the terminal call succeeds
+- `cleanup_tasks()` updates `MemoryMonitor` timer and task counts
+- Removed duplicate `examples/autocomplete` and `examples/cellbuffer` workspace entries in `Cargo.toml`
+
 ## [0.1.0] - 2026-12-23
 
 ### Added

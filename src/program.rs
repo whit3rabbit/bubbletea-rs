@@ -10,6 +10,7 @@ use crate::{
 };
 use std::any::Any;
 use std::collections::VecDeque;
+use std::future::Future;
 use std::marker::PhantomData;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::time::Duration;
@@ -77,6 +78,42 @@ async fn stop_until_continued() {
     let _ = tokio::time::timeout(Duration::from_millis(500), resumed.recv()).await;
 }
 
+/// Result of racing two futures with [`select2`].
+enum Either<A, B> {
+    First(A),
+    Second(B),
+}
+
+/// Biased two-future race without `tokio::select!` (avoids `tokio-macros`).
+async fn select2<A, B>(
+    a: impl std::future::Future<Output = A>,
+    b: impl std::future::Future<Output = B>,
+) -> Either<A, B> {
+    use std::task::Poll;
+    let mut a = std::pin::pin!(a);
+    let mut b = std::pin::pin!(b);
+    std::future::poll_fn(|cx| {
+        if let Poll::Ready(v) = a.as_mut().poll(cx) {
+            return Poll::Ready(Either::First(v));
+        }
+        if let Poll::Ready(v) = b.as_mut().poll(cx) {
+            return Poll::Ready(Either::Second(v));
+        }
+        Poll::Pending
+    })
+    .await
+}
+
+/// Notifies `ProgramHandle::wait` callers whenever `run()` exits, including on
+/// panic unwind or future cancellation.
+struct NotifyOnDrop(tokio::sync::watch::Sender<bool>);
+
+impl Drop for NotifyOnDrop {
+    fn drop(&mut self) {
+        self.0.send_replace(true);
+    }
+}
+
 /// Resolves to the message for the next termination signal.
 ///
 /// The event loop keeps one of these alive across iterations. Creating a new
@@ -89,9 +126,13 @@ async fn shutdown_signal(enabled: bool) -> Msg {
         if let Ok(mut term) =
             tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
         {
-            tokio::select! {
-                _ = term.recv() => return Box::new(QuitMsg),
-                Ok(()) = tokio::signal::ctrl_c() => return Box::new(crate::InterruptMsg),
+            match select2(term.recv(), tokio::signal::ctrl_c()).await {
+                Either::First(_) => return Box::new(QuitMsg),
+                Either::Second(Ok(())) => return Box::new(crate::InterruptMsg),
+                Either::Second(Err(_)) => {
+                    let _ = term.recv().await;
+                    return Box::new(QuitMsg);
+                }
             }
         }
         #[cfg(not(unix))]
@@ -107,6 +148,8 @@ enum Draw {
     Done,
     /// The writer is stuck, and the external token was cancelled.
     Cancelled,
+    /// The writer is stuck, and `Program::kill()` was called.
+    Killed,
     /// The writer is stuck, and this signal arrived.
     Signal(Msg),
 }
@@ -116,19 +159,34 @@ enum Draw {
 async fn draw_unless_stopped(
     frame: impl std::future::Future<Output = Result<(), Error>>,
     external_cancel: &Option<CancellationToken>,
-    signal: std::pin::Pin<&mut impl std::future::Future<Output = Msg>>,
+    kill_token: &CancellationToken,
+    mut signal: std::pin::Pin<&mut impl std::future::Future<Output = Msg>>,
 ) -> Result<Draw, Error> {
+    use std::task::Poll;
     // Enough for a writer that is merely slow to finish the frame.
     const GRACE: Duration = Duration::from_millis(500);
-    tokio::select! {
-        biased;
-        drawn = frame => drawn.map(|()| Draw::Done),
-        _ = async {
-            cancelled(external_cancel).await;
-            tokio::time::sleep(GRACE).await;
-        } => Ok(Draw::Cancelled),
-        msg = signal => Ok(Draw::Signal(msg)),
-    }
+    let mut frame = std::pin::pin!(frame);
+    let mut kill = std::pin::pin!(kill_token.cancelled());
+    let mut grace = std::pin::pin!(async {
+        cancelled(external_cancel).await;
+        tokio::time::sleep(GRACE).await;
+    });
+    std::future::poll_fn(|cx| {
+        if let Poll::Ready(drawn) = frame.as_mut().poll(cx) {
+            return Poll::Ready(drawn.map(|()| Draw::Done));
+        }
+        if kill.as_mut().poll(cx).is_ready() {
+            return Poll::Ready(Ok(Draw::Killed));
+        }
+        if grace.as_mut().poll(cx).is_ready() {
+            return Poll::Ready(Ok(Draw::Cancelled));
+        }
+        if let Poll::Ready(msg) = signal.as_mut().poll(cx) {
+            return Poll::Ready(Ok(Draw::Signal(msg)));
+        }
+        Poll::Pending
+    })
+    .await
 }
 
 /// Resolves when the token is cancelled. Never without a token.
@@ -288,6 +346,8 @@ pub struct ProgramBuilder<M: Model> {
     _phantom: PhantomData<M>,
     /// Optional model-aware message filter
     message_filter: Option<MessageFilter<M>>,
+    /// Optional pre-constructed initial model and startup command
+    initial_model: Option<(M, Option<crate::Cmd>)>,
 }
 
 impl<M: Model> ProgramBuilder<M> {
@@ -304,7 +364,24 @@ impl<M: Model> ProgramBuilder<M> {
             config: ProgramConfig::default(),
             _phantom: PhantomData,
             message_filter: None,
+            initial_model: None,
         }
+    }
+
+    /// Uses a pre-constructed model instance instead of calling [`Model::init`].
+    ///
+    /// Useful when your model needs runtime arguments (CLI flags, paths, channels)
+    /// without storing them in global statics.
+    pub fn with_model(mut self, model: M) -> Self {
+        self.initial_model = Some((model, None));
+        self
+    }
+
+    /// Uses a pre-constructed model instance and optional startup command instead
+    /// of calling [`Model::init`].
+    pub fn with_model_and_cmd(mut self, model: M, init_cmd: Option<crate::Cmd>) -> Self {
+        self.initial_model = Some((model, init_cmd));
+        self
     }
 
     /// Sets environment variables to apply to external process commands created
@@ -507,7 +584,59 @@ impl<M: Model> ProgramBuilder<M> {
     ///
     /// A `Result` containing the `Program` instance or an `Error` if building fails.
     pub fn build(self) -> Result<Program<M>, Error> {
-        Program::new(self.config, self.message_filter)
+        Program::new(self.config, self.message_filter, self.initial_model)
+    }
+}
+
+/// A clonable handle for controlling and observing a running [`Program`].
+///
+/// Obtain a handle via [`Program::handle`] before calling [`Program::run`].
+#[derive(Clone)]
+pub struct ProgramHandle {
+    event_tx: crate::event::EventSender,
+    kill_token: CancellationToken,
+    quit_token: CancellationToken,
+    done_rx: tokio::sync::watch::Receiver<bool>,
+}
+
+impl ProgramHandle {
+    /// Sends a raw [`Msg`] to the program's event loop.
+    pub fn send(&self, msg: Msg) -> Result<(), Error> {
+        self.event_tx.send(msg)
+    }
+
+    /// Sends any typed message to the program's event loop.
+    pub fn send_msg<T: Any + Send + 'static>(&self, msg: T) -> Result<(), Error> {
+        self.event_tx.send(Box::new(msg))
+    }
+
+    /// Requests a graceful shutdown, falling back to an out-of-band signal if
+    /// the bounded event channel is full.
+    pub fn quit(&self) {
+        if matches!(
+            self.event_tx.send(Box::new(QuitMsg)),
+            Err(Error::ChannelFull)
+        ) {
+            self.quit_token.cancel();
+        }
+    }
+
+    /// Requests immediate termination via an out-of-band token so it cannot be
+    /// dropped when the bounded event channel is full.
+    pub fn kill(&self) {
+        self.kill_token.cancel();
+        let _ = self.event_tx.send(Box::new(KillMsg));
+    }
+
+    /// Returns `true` once [`Program::run`] has exited.
+    pub fn is_finished(&self) -> bool {
+        *self.done_rx.borrow()
+    }
+
+    /// Waits asynchronously until [`Program::run`] has exited.
+    pub async fn wait(&self) {
+        let mut rx = self.done_rx.clone();
+        let _ = rx.wait_for(|&done| done).await;
     }
 }
 
@@ -527,10 +656,20 @@ pub struct Program<M: Model> {
     task_set: JoinSet<Result<(), Error>>,
     /// Cancellation token for coordinated shutdown
     shutdown_token: CancellationToken,
+    /// Out-of-band token triggered by `kill()` so it cannot be dropped when the
+    /// bounded event channel is full.
+    kill_token: CancellationToken,
+    /// Out-of-band fallback token triggered by `quit()` if the bounded event
+    /// channel is full.
+    quit_token: CancellationToken,
+    /// Signals completion to any cloned [`ProgramHandle`] waiters.
+    done_tx: tokio::sync::watch::Sender<bool>,
     /// Memory usage monitor (optional)
     memory_monitor: Option<crate::memory::MemoryMonitor>,
     /// Optional model-aware message filter
     message_filter: Option<MessageFilter<M>>,
+    /// Optional pre-constructed model and startup command
+    initial_model: Option<(M, Option<crate::Cmd>)>,
     /// Whether the model asked for a visible cursor, so resuming keeps it.
     cursor_visible: bool,
     _phantom: PhantomData<M>,
@@ -540,6 +679,11 @@ impl<M: Model> Program<M> {
     /// Creates a new `ProgramBuilder` for configuring and building a `Program`.
     pub fn builder() -> ProgramBuilder<M> {
         ProgramBuilder::new()
+    }
+
+    /// Creates a new `ProgramBuilder` pre-configured with an initial model instance.
+    pub fn with_model(model: M) -> ProgramBuilder<M> {
+        ProgramBuilder::new().with_model(model)
     }
 
     /// Creates a new `Program` instance with the given configuration.
@@ -562,8 +706,17 @@ impl<M: Model> Program<M> {
     /// - Terminal initialization fails
     /// - Event channel setup fails
     /// - Global state initialization fails
-    fn new(config: ProgramConfig, message_filter: Option<MessageFilter<M>>) -> Result<Self, Error> {
+    fn new(
+        config: ProgramConfig,
+        message_filter: Option<MessageFilter<M>>,
+        initial_model: Option<(M, Option<crate::Cmd>)>,
+    ) -> Result<Self, Error> {
         let (event_tx, event_rx) = if let Some(buffer_size) = config.event_channel_buffer {
+            if buffer_size == 0 {
+                return Err(Error::Configuration(
+                    "event_channel_buffer must be greater than 0".to_string(),
+                ));
+            }
             let (tx, rx) = mpsc::channel(buffer_size);
             (
                 crate::event::EventSender::Bounded(tx),
@@ -588,7 +741,11 @@ impl<M: Model> Program<M> {
         // Expose the event sender globally for command helpers
         let _ = crate::event::EVENT_SENDER.set(event_tx.clone());
 
-        // Expose command environment globally for exec_process
+        // Update the active command environment so subsequent programs override earlier ones.
+        *crate::command::ACTIVE_COMMAND_ENV
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = config.environment.clone();
+        // Keep the legacy OnceLock populated for backwards compatibility.
         let _ = crate::command::COMMAND_ENV.set(config.environment.clone().unwrap_or_default());
 
         let memory_monitor = if config.memory_monitoring {
@@ -596,6 +753,8 @@ impl<M: Model> Program<M> {
         } else {
             None
         };
+
+        let (done_tx, _) = tokio::sync::watch::channel(false);
 
         Ok(Self {
             config,
@@ -605,8 +764,12 @@ impl<M: Model> Program<M> {
             active_timers: HashMap::new(),
             task_set: JoinSet::new(),
             shutdown_token: CancellationToken::new(),
+            kill_token: CancellationToken::new(),
+            quit_token: CancellationToken::new(),
+            done_tx,
             memory_monitor,
             message_filter,
+            initial_model,
             cursor_visible: false,
             _phantom: PhantomData,
         })
@@ -623,6 +786,8 @@ impl<M: Model> Program<M> {
     /// A `Result` containing the final `Model` state or an `Error` if the program
     /// terminates abnormally.
     pub async fn run(mut self) -> Result<M, Error> {
+        let _done_guard = NotifyOnDrop(self.done_tx.clone());
+
         // Setup terminal
         if let Some(terminal) = &mut self.terminal {
             terminal.enter_raw_mode().await?;
@@ -644,7 +809,10 @@ impl<M: Model> Program<M> {
         }
 
         let catch = self.config.catch_panics;
-        let (mut model, mut cmd) = guard(catch, M::init)?;
+        let (mut model, mut cmd) = match self.initial_model.take() {
+            Some(pair) => pair,
+            None => guard(catch, M::init)?,
+        };
 
         // Setup input handling - either terminal input or custom input source
         if self.terminal.is_some() || self.config.input_source.is_some() {
@@ -662,11 +830,11 @@ impl<M: Model> Program<M> {
             }
 
             self.task_set.spawn(async move {
-                tokio::select! {
-                    _ = shutdown_token.cancelled() => Ok(()),
+                match select2(shutdown_token.cancelled(), input_handler.run()).await {
+                    Either::First(()) => Ok(()),
                     // A read error ends the program: without input the user
                     // would have no way to quit.
-                    result = input_handler.run() => result,
+                    Either::Second(result) => result,
                 }
             });
         }
@@ -674,6 +842,9 @@ impl<M: Model> Program<M> {
         let signal_handler = self.config.signal_handler;
         let mut signal = std::pin::pin!(shutdown_signal(signal_handler));
         let external_cancel = self.config.cancellation_token.clone();
+        let kill_token = self.kill_token.clone();
+        let quit_token = self.quit_token.clone();
+        let mut quit_token_dispatched = false;
 
         // Same limits as Go: 60 by default, at most 120.
         let fps = match self.config.fps {
@@ -697,9 +868,21 @@ impl<M: Model> Program<M> {
             pending.push_back(Box::new(RequestWindowSizeMsg));
         }
 
+        let mut frame_sleep = std::pin::pin!(tokio::time::sleep_until(next_frame));
+        let mut frame_sleep_deadline = next_frame;
+        let mut kill_fut = std::pin::pin!(kill_token.cancelled());
+        let mut ext_fut = std::pin::pin!(cancelled(&external_cancel));
+        let mut quit_fut = std::pin::pin!(quit_token.cancelled());
+
         let mut result = loop {
+            if kill_token.is_cancelled() {
+                break Err(Error::ProgramKilled);
+            }
+
             if let Some(c) = cmd.take() {
-                self.spawn_cmd(c);
+                if let Err(err) = self.dispatch_cmd(c) {
+                    break Err(err);
+                }
             }
 
             // Release finished tasks. A JoinSet holds each one until it is joined.
@@ -709,7 +892,9 @@ impl<M: Model> Program<M> {
 
             if dirty && pending.is_empty() && Instant::now() >= next_frame {
                 let drawing = self.render(&model, &mut last_view);
-                match draw_unless_stopped(drawing, &external_cancel, signal.as_mut()).await {
+                match draw_unless_stopped(drawing, &external_cancel, &kill_token, signal.as_mut())
+                    .await
+                {
                     Ok(Draw::Done) => {
                         dirty = false;
                         stuck = false;
@@ -718,6 +903,10 @@ impl<M: Model> Program<M> {
                     Ok(Draw::Cancelled) => {
                         stuck = true;
                         break Ok(());
+                    }
+                    Ok(Draw::Killed) => {
+                        stuck = true;
+                        break Err(Error::ProgramKilled);
                     }
                     Ok(Draw::Signal(msg)) => {
                         stuck = true;
@@ -731,23 +920,69 @@ impl<M: Model> Program<M> {
             let mut msg = if let Some(msg) = pending.pop_front() {
                 msg
             } else {
-                tokio::select! {
-                    _ = cancelled(&external_cancel) => break Ok(()),
-                    msg = &mut signal => {
+                use std::task::Poll;
+
+                if dirty && next_frame != frame_sleep_deadline {
+                    frame_sleep.as_mut().reset(next_frame);
+                    frame_sleep_deadline = next_frame;
+                }
+
+                enum LoopEvent {
+                    Killed,
+                    Cancelled,
+                    Quit,
+                    Signal(Msg),
+                    TaskFinished(Result<Result<(), Error>, tokio::task::JoinError>),
+                    FrameDue,
+                    Msg(Option<Msg>),
+                }
+
+                let event = std::future::poll_fn(|cx| {
+                    if kill_fut.as_mut().poll(cx).is_ready() {
+                        return Poll::Ready(LoopEvent::Killed);
+                    }
+                    if ext_fut.as_mut().poll(cx).is_ready() {
+                        return Poll::Ready(LoopEvent::Cancelled);
+                    }
+                    if !quit_token_dispatched && quit_fut.as_mut().poll(cx).is_ready() {
+                        return Poll::Ready(LoopEvent::Quit);
+                    }
+                    if let Poll::Ready(msg) = signal.as_mut().poll(cx) {
+                        return Poll::Ready(LoopEvent::Signal(msg));
+                    }
+                    if let Poll::Ready(Some(joined)) = self.task_set.poll_join_next(cx) {
+                        return Poll::Ready(LoopEvent::TaskFinished(joined));
+                    }
+                    if dirty && frame_sleep.as_mut().poll(cx).is_ready() {
+                        return Poll::Ready(LoopEvent::FrameDue);
+                    }
+                    if let Poll::Ready(msg) = self.event_rx.poll_recv(cx) {
+                        return Poll::Ready(LoopEvent::Msg(msg));
+                    }
+                    Poll::Pending
+                })
+                .await;
+
+                match event {
+                    LoopEvent::Killed => break Err(Error::ProgramKilled),
+                    LoopEvent::Cancelled => break Ok(()),
+                    LoopEvent::Quit => {
+                        quit_token_dispatched = true;
+                        Box::new(QuitMsg)
+                    }
+                    LoopEvent::Signal(msg) => {
                         signal.set(shutdown_signal(signal_handler));
                         msg
                     }
-                    Some(joined) = self.task_set.join_next() => {
+                    LoopEvent::TaskFinished(joined) => {
                         if let Err(err) = self.task_finished(joined) {
                             break Err(err);
                         }
                         continue;
                     }
-                    _ = tokio::time::sleep_until(next_frame), if dirty => continue,
-                    msg = self.event_rx.recv() => match msg {
-                        Some(msg) => msg,
-                        None => break Err(Error::ChannelReceive),
-                    },
+                    LoopEvent::FrameDue => continue,
+                    LoopEvent::Msg(Some(msg)) => msg,
+                    LoopEvent::Msg(None) => break Err(Error::ChannelReceive),
                 }
             };
 
@@ -777,9 +1012,16 @@ impl<M: Model> Program<M> {
             };
             msg = match msg.downcast::<crate::event::BatchCmdMsg>() {
                 Ok(batch) => {
-                    // Spawn all commands concurrently without waiting
+                    // Dispatch all commands concurrently without waiting
+                    let mut batch_err = None;
                     for c in batch.0 {
-                        self.spawn_cmd(c);
+                        if let Err(err) = self.dispatch_cmd(c) {
+                            batch_err = Some(err);
+                            break;
+                        }
+                    }
+                    if let Some(err) = batch_err {
+                        break Err(err);
                     }
                     continue;
                 }
@@ -806,6 +1048,22 @@ impl<M: Model> Program<M> {
                 }
                 last_view = None;
                 dirty = true;
+                continue;
+            }
+            if msg.is::<crate::event::PrintMsg>() {
+                if let Ok(print_msg) = msg.downcast::<crate::event::PrintMsg>() {
+                    let _ = self.println(print_msg.0).await;
+                    last_view = None;
+                    dirty = true;
+                }
+                continue;
+            }
+            if msg.is::<crate::event::PrintfMsg>() {
+                if let Ok(printf_msg) = msg.downcast::<crate::event::PrintfMsg>() {
+                    let _ = self.printf(printf_msg.0).await;
+                    last_view = None;
+                    dirty = true;
+                }
                 continue;
             }
             if let Some(cancel_msg) = msg.downcast_ref::<crate::event::CancelTimerMsg>() {
@@ -843,11 +1101,22 @@ impl<M: Model> Program<M> {
                 // Show the frame the model prepared for being suspended.
                 if dirty {
                     let drawing = self.render(&model, &mut last_view);
-                    match draw_unless_stopped(drawing, &external_cancel, signal.as_mut()).await {
+                    match draw_unless_stopped(
+                        drawing,
+                        &external_cancel,
+                        &kill_token,
+                        signal.as_mut(),
+                    )
+                    .await
+                    {
                         Ok(Draw::Done) => {}
                         Ok(Draw::Cancelled) => {
                             stuck = true;
                             break Ok(());
+                        }
+                        Ok(Draw::Killed) => {
+                            stuck = true;
+                            break Err(Error::ProgramKilled);
                         }
                         Ok(Draw::Signal(signal_msg)) => {
                             // Being stopped matters more than being suspended.
@@ -900,9 +1169,14 @@ impl<M: Model> Program<M> {
         // A frame may still be waiting for its slot; show the final state.
         if result.is_ok() && dirty && !stuck {
             let drawing = self.render(&model, &mut last_view);
-            result = draw_unless_stopped(drawing, &external_cancel, signal.as_mut())
-                .await
-                .map(|_| ());
+            result =
+                match draw_unless_stopped(drawing, &external_cancel, &kill_token, signal.as_mut())
+                    .await
+                {
+                    Ok(Draw::Killed) => Err(Error::ProgramKilled),
+                    Ok(_) => Ok(()),
+                    Err(err) => Err(err),
+                };
         }
 
         // Restore terminal state on exit
@@ -936,6 +1210,33 @@ impl<M: Model> Program<M> {
         Ok(())
     }
 
+    /// Polls a command once synchronously so immediate commands avoid spawning a
+    /// Tokio task. Pending commands (and messages that hit a full bounded queue)
+    /// are handed off to a background task.
+    fn dispatch_cmd(&mut self, mut cmd: crate::Cmd) -> Result<(), Error> {
+        use std::task::{Context, Poll, Waker};
+
+        let polled = guard(self.config.catch_panics, || {
+            let mut cx = Context::from_waker(Waker::noop());
+            cmd.as_mut().poll(&mut cx)
+        })?;
+
+        match polled {
+            Poll::Pending => self.spawn_cmd(cmd),
+            Poll::Ready(None) => {}
+            Poll::Ready(Some(msg)) => match self.event_tx.try_send_or_return(msg) {
+                Ok(()) | Err((Error::ChannelClosed, _)) => {}
+                Err((_, msg)) => {
+                    let event_tx = self.event_tx.clone();
+                    self.spawn_task(async move {
+                        let _ = event_tx.send_wait(msg).await;
+                    });
+                }
+            },
+        }
+        Ok(())
+    }
+
     /// Runs a command on its own task and queues the message it produces.
     fn spawn_cmd(&mut self, cmd: crate::Cmd) {
         let event_tx = self.event_tx.clone();
@@ -953,12 +1254,9 @@ impl<M: Model> Program<M> {
             monitor.task_spawned();
         }
         self.task_set.spawn(async move {
-            tokio::select! {
-                _ = shutdown_token.cancelled() => {}
-                // This includes sending the messages: with a full queue that would
-                // block shutdown, because nothing drains the queue by then.
-                _ = task => {}
-            }
+            // Includes sending messages: with a full queue that would block
+            // shutdown, because nothing drains the queue by then.
+            let _ = select2(shutdown_token.cancelled(), task).await;
             Ok(())
         });
     }
@@ -989,16 +1287,15 @@ impl<M: Model> Program<M> {
             ticker.tick().await; // First tick completes immediately
 
             loop {
-                tokio::select! {
-                    _ = cancellation_token.cancelled() => break,
-                    _ = ticker.tick() => {}
+                match select2(cancellation_token.cancelled(), ticker.tick()).await {
+                    Either::First(()) => break,
+                    Either::Second(_) => {}
                 }
                 let msg = func(duration);
-                tokio::select! {
-                    _ = cancellation_token.cancelled() => break,
-                    sent = event_tx.send_wait(msg) => if sent.is_err() {
-                        break; // Receiver dropped
-                    },
+                match select2(cancellation_token.cancelled(), event_tx.send_wait(msg)).await {
+                    Either::First(()) => break,
+                    Either::Second(Err(_)) => break, // Receiver dropped
+                    Either::Second(Ok(())) => {}
                 }
             }
             Ok(())
@@ -1023,8 +1320,12 @@ impl<M: Model> Program<M> {
         }
         match joined {
             Ok(result) => result,
-            Err(err) if err.is_panic() && self.config.catch_panics => {
-                Err(program_panic(err.into_panic()))
+            Err(err) if err.is_panic() => {
+                if self.config.catch_panics {
+                    Err(program_panic(err.into_panic()))
+                } else {
+                    std::panic::resume_unwind(err.into_panic());
+                }
             }
             Err(_) => Ok(()),
         }
@@ -1071,40 +1372,51 @@ impl<M: Model> Program<M> {
             return (msg, false);
         };
         if msg.is::<EnterAltScreenMsg>() {
-            let _ = terminal.enter_alt_screen().await;
-            self.config.alt_screen = true;
-            return (msg, true);
+            if terminal.enter_alt_screen().await.is_ok() {
+                self.config.alt_screen = true;
+                return (msg, true);
+            }
         } else if msg.is::<ExitAltScreenMsg>() {
-            let _ = terminal.exit_alt_screen().await;
-            self.config.alt_screen = false;
-            return (msg, true);
+            if terminal.exit_alt_screen().await.is_ok() {
+                self.config.alt_screen = false;
+                return (msg, true);
+            }
         } else if msg.is::<EnableMouseCellMotionMsg>() {
-            let _ = terminal.enable_mouse_cell_motion().await;
-            self.config.mouse_motion = MouseMotion::Cell;
+            if terminal.enable_mouse_cell_motion().await.is_ok() {
+                self.config.mouse_motion = MouseMotion::Cell;
+            }
         } else if msg.is::<EnableMouseAllMotionMsg>() {
-            let _ = terminal.enable_mouse_all_motion().await;
-            self.config.mouse_motion = MouseMotion::All;
+            if terminal.enable_mouse_all_motion().await.is_ok() {
+                self.config.mouse_motion = MouseMotion::All;
+            }
         } else if msg.is::<DisableMouseMsg>() {
-            let _ = terminal.disable_mouse().await;
-            self.config.mouse_motion = MouseMotion::None;
+            if terminal.disable_mouse().await.is_ok() {
+                self.config.mouse_motion = MouseMotion::None;
+            }
         } else if msg.is::<EnableReportFocusMsg>() {
-            let _ = terminal.enable_focus_reporting().await;
-            self.config.report_focus = true;
+            if terminal.enable_focus_reporting().await.is_ok() {
+                self.config.report_focus = true;
+            }
         } else if msg.is::<DisableReportFocusMsg>() {
-            let _ = terminal.disable_focus_reporting().await;
-            self.config.report_focus = false;
+            if terminal.disable_focus_reporting().await.is_ok() {
+                self.config.report_focus = false;
+            }
         } else if msg.is::<EnableBracketedPasteMsg>() {
-            let _ = terminal.enable_bracketed_paste().await;
-            self.config.bracketed_paste = true;
+            if terminal.enable_bracketed_paste().await.is_ok() {
+                self.config.bracketed_paste = true;
+            }
         } else if msg.is::<DisableBracketedPasteMsg>() {
-            let _ = terminal.disable_bracketed_paste().await;
-            self.config.bracketed_paste = false;
+            if terminal.disable_bracketed_paste().await.is_ok() {
+                self.config.bracketed_paste = false;
+            }
         } else if msg.is::<ShowCursorMsg>() {
-            let _ = terminal.show_cursor().await;
-            self.cursor_visible = true;
+            if terminal.show_cursor().await.is_ok() {
+                self.cursor_visible = true;
+            }
         } else if msg.is::<HideCursorMsg>() {
-            let _ = terminal.hide_cursor().await;
-            self.cursor_visible = false;
+            if terminal.hide_cursor().await.is_ok() {
+                self.cursor_visible = false;
+            }
         } else if msg.is::<SetWindowTitleMsg>() {
             let title = msg.downcast_ref::<SetWindowTitleMsg>().map(|m| m.0.clone());
             let _ = terminal.set_window_title(&title.unwrap_or_default()).await;
@@ -1129,19 +1441,46 @@ impl<M: Model> Program<M> {
         // Cancel all active timers
         for (_, token) in self.active_timers.drain() {
             token.cancel();
+            if let Some(ref monitor) = self.memory_monitor {
+                monitor.timer_removed();
+            }
         }
 
         // Wait for all tasks to complete, with a timeout to avoid hanging
         let timeout = std::time::Duration::from_millis(500);
         let _ = tokio::time::timeout(timeout, async {
             while (self.task_set.join_next().await).is_some() {
-                // Task completed
+                if let Some(ref monitor) = self.memory_monitor {
+                    monitor.task_completed();
+                }
             }
         })
         .await;
 
         // Abort any remaining tasks that didn't respond to cancellation
+        let remaining = self.task_set.len();
         self.task_set.abort_all();
+        if let Some(ref monitor) = self.memory_monitor {
+            for _ in 0..remaining {
+                monitor.task_completed();
+            }
+        }
+    }
+
+    /// Returns a clonable [`ProgramHandle`] for sending messages, quitting,
+    /// killing, or waiting for the program after [`Program::run`] starts.
+    pub fn handle(&self) -> ProgramHandle {
+        ProgramHandle {
+            event_tx: self.event_tx.clone(),
+            kill_token: self.kill_token.clone(),
+            quit_token: self.quit_token.clone(),
+            done_rx: self.done_tx.subscribe(),
+        }
+    }
+
+    /// Sends any typed message to the `Program`'s event loop.
+    pub fn send_msg<T: Any + Send + 'static>(&self, msg: T) -> Result<(), Error> {
+        self.event_tx.send(Box::new(msg))
     }
 
     /// Returns a sender that can be used to send messages to the `Program`'s event loop.
@@ -1221,7 +1560,12 @@ impl<M: Model> Program<M> {
     /// # }
     /// ```
     pub fn quit(&self) {
-        let _ = self.event_tx.send(Box::new(QuitMsg));
+        if matches!(
+            self.event_tx.send(Box::new(QuitMsg)),
+            Err(Error::ChannelFull)
+        ) {
+            self.quit_token.cancel();
+        }
     }
 
     /// Get a reference to the memory monitor, if enabled.
@@ -1243,6 +1587,7 @@ impl<M: Model> Program<M> {
     /// Unlike `quit()`, which performs a graceful shutdown, `kill()` causes the event loop
     /// to stop as soon as possible and returns `Error::ProgramKilled`.
     pub fn kill(&self) {
+        self.kill_token.cancel();
         let _ = self.event_tx.send(Box::new(KillMsg));
     }
 
@@ -1273,12 +1618,23 @@ impl<M: Model> Program<M> {
     /// exiting alternate screen, disabling mouse and focus reporting, and showing the cursor.
     pub async fn release_terminal(&mut self) -> Result<(), Error> {
         if let Some(terminal) = &mut self.terminal {
-            terminal.exit_raw_mode().await?;
-            terminal.exit_alt_screen().await?;
-            terminal.disable_mouse().await?;
-            terminal.disable_focus_reporting().await?;
-            terminal.disable_bracketed_paste().await?;
-            terminal.show_cursor().await?;
+            let mut first_err: Option<Error> = None;
+            let mut record = |res: Result<(), Error>| {
+                if let Err(err) = res {
+                    if first_err.is_none() {
+                        first_err = Some(err);
+                    }
+                }
+            };
+            record(terminal.show_cursor().await);
+            record(terminal.disable_mouse().await);
+            record(terminal.disable_focus_reporting().await);
+            record(terminal.disable_bracketed_paste().await);
+            record(terminal.exit_alt_screen().await);
+            record(terminal.exit_raw_mode().await);
+            if let Some(err) = first_err {
+                return Err(err);
+            }
         }
         Ok(())
     }
@@ -1336,12 +1692,22 @@ impl<M: Model> Program<M> {
     /// the normal UI rendering. It's recommended to use this only for
     /// debugging purposes or when the renderer is disabled.
     pub async fn println(&mut self, s: String) -> Result<(), Error> {
-        if let Some(_terminal) = &mut self.terminal {
+        if let Some(terminal) = &mut self.terminal {
+            terminal.print_line(&s).await
+        } else if let Some(writer) = &self.config.output_writer {
+            use tokio::io::AsyncWriteExt;
+            let mut writer = writer.lock().await;
+            writer.write_all(s.as_bytes()).await?;
+            writer.write_all(b"\n").await?;
+            writer.flush().await?;
+            Ok(())
+        } else {
             use std::io::Write;
-            println!("{s}");
-            std::io::stdout().flush()?;
+            let mut out = std::io::stdout().lock();
+            writeln!(out, "{s}")?;
+            out.flush()?;
+            Ok(())
         }
-        Ok(())
     }
 
     /// Prints formatted text to the terminal without going through the renderer.
@@ -1368,11 +1734,20 @@ impl<M: Model> Program<M> {
     /// the normal UI rendering. It's recommended to use this only for
     /// debugging purposes or when the renderer is disabled.
     pub async fn printf(&mut self, s: String) -> Result<(), Error> {
-        if let Some(_terminal) = &mut self.terminal {
+        if let Some(terminal) = &mut self.terminal {
+            terminal.print_formatted(&s).await
+        } else if let Some(writer) = &self.config.output_writer {
+            use tokio::io::AsyncWriteExt;
+            let mut writer = writer.lock().await;
+            writer.write_all(s.as_bytes()).await?;
+            writer.flush().await?;
+            Ok(())
+        } else {
             use std::io::Write;
-            print!("{s}");
-            std::io::stdout().flush()?;
+            let mut out = std::io::stdout().lock();
+            write!(out, "{s}")?;
+            out.flush()?;
+            Ok(())
         }
-        Ok(())
     }
 }

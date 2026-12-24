@@ -120,7 +120,7 @@ cargo doc --open
 - **[API Reference](docs/API-BUBBLETEA-RS.md)** - Core bubbletea-rs APIs and patterns  
 - **[Widgets Guide](docs/API-BUBBLES-RS.md)** - Available components and usage
 - **[Styling Guide](docs/API-LIPGLOSS.md)** - Colors, layouts, and theming
-- **[CLAUDE.md](CLAUDE.md)** - Development guidelines and patterns
+- **[AGENTS.md](AGENTS.md)** - Development guidelines and patterns
 
 ## Ecosystem Status
 
