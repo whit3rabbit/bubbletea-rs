@@ -54,7 +54,7 @@ Add these to your `Cargo.toml`:
 [dependencies]
 bubbletea-rs = "0.1.0"           # The main TUI framework
 bubbletea-widgets = "0.2.0"      # Pre-built UI components including textinput
-lipgloss-extras = { version = "0.1.1", features = ["full"] }  # Styling
+lipgloss-extras = { version = "0.1.2", features = ["full"] }  # Styling
 crossterm = "0.29"               # Terminal interaction
 tokio = { version = "1.0", features = ["full"] }  # Async runtime
 ```

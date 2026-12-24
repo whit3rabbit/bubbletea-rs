@@ -37,7 +37,7 @@ First, add the required dependencies to your `Cargo.toml`:
 [dependencies]
 bubbletea-rs = "0.1.0"
 bubbletea-widgets = "0.2.0"
-lipgloss-extras = { version = "0.1.1", features = ["full"] }
+lipgloss-extras = { version = "0.1.2", features = ["full"] }
 crossterm = "0.29"
 tokio = { version = "1.0", features = ["full"] }
 ```

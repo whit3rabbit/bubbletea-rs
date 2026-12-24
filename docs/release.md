@@ -1,15 +1,22 @@
 # Releasing
 
-Covers `bubbletea-rs` (this repository) and `bubbletea-widgets` (the
-[bubbles-rs](https://github.com/whit3rabbit/bubbles-rs) repository). Commands
-assume both are checked out side by side.
+Covers three repositories. Commands assume they are checked out side by side.
+
+| Repository | Publishes |
+|---|---|
+| [lipgloss-rs](https://github.com/whit3rabbit/lipgloss-rs) | `lipgloss`, `lipgloss-tree`, `lipgloss-table`, `lipgloss-list`, `lipgloss-extras` |
+| `bubbletea-rs` (this one) | `bubbletea-rs` |
+| [bubbles-rs](https://github.com/whit3rabbit/bubbles-rs) | `bubbletea-widgets` |
 
 ## Why the order matters
 
-The two repositories depend on each other:
+`lipgloss-rs` depends on neither of the others. The other two depend on each
+other:
 
-- `bubbletea-widgets` depends on `bubbletea-rs` from crates.io.
-- The examples in this workspace depend on `bubbletea-widgets` from crates.io.
+- `bubbletea-widgets` depends on `bubbletea-rs` and `lipgloss-extras` from
+  crates.io.
+- The examples in this workspace depend on `bubbletea-widgets` and
+  `lipgloss-extras` from crates.io.
 
 `cargo publish` resolves the whole workspace, examples included. If the examples
 ask for a `bubbletea-widgets` version that is not on crates.io yet, publishing
@@ -17,6 +24,8 @@ ask for a `bubbletea-widgets` version that is not on crates.io yet, publishing
 
 So release in this order, and never start a step before the previous one is live:
 
+0. `lipgloss-rs`, if it has changes. See its
+   [procedure](https://github.com/whit3rabbit/lipgloss-rs/blob/main/docs/release.md)
 1. `bubbletea-rs`, with the examples' manifests still on the old widgets version
 2. `bubbletea-widgets`, on the new `bubbletea-rs`
 3. The examples' manifests here, on the new widgets version. Nothing to publish
@@ -27,7 +36,7 @@ crate `bubbletea_rs`"). That is expected. CI only builds the library.
 
 ## Choosing versions
 
-Both crates are 0.x, so Cargo treats a minor bump (0.1 to 0.2) as breaking and a
+All of them are 0.x, so Cargo treats a minor bump (0.1 to 0.2) as breaking and a
 patch bump (0.1.0 to 0.1.1) as compatible.
 
 - `bubbletea-rs` **patch**: release it alone. Existing `bubbletea-widgets`
@@ -35,8 +44,17 @@ patch bump (0.1.0 to 0.1.1) as compatible.
 - `bubbletea-rs` **minor**: `bubbletea-widgets` needs a minor release too, since
   its public API uses `bubbletea-rs` types.
 - `bubbletea-widgets` only: do steps 2 and 3.
+- `lipgloss-rs` **patch**: release it alone. A **minor** needs a minor release of
+  `bubbletea-widgets`, whose API uses `lipgloss` types, and new requirements in
+  the examples here.
 
 ## Before publishing
+
+Merge or close the open Dependabot pull requests in all three repositories first:
+
+```bash
+for r in lipgloss-rs bubbletea-rs bubbles-rs; do gh pr list -R whit3rabbit/$r --author app/dependabot; done
+```
 
 A published version can be yanked but never replaced, so test the new pair
 together first. `--config` points Cargo at the local checkouts without editing a
@@ -78,7 +96,7 @@ manifest.
    `examples/*/Cargo.toml` alone. To find them:
 
    ```bash
-   git grep -nE 'bubbletea-(rs|widgets).*[0-9]+\.[0-9]+\.[0-9]+' -- '*.md'
+   git grep -nE '(bubbletea-(rs|widgets)|lipgloss-extras).*[0-9]+\.[0-9]+\.[0-9]+' -- '*.md'
    ```
 
 3. Commit, then push `main` and the tag. The tag starts
@@ -126,17 +144,18 @@ cargo build --workspace
 Commit and push. No tag.
 
 Finally, check that the install block from the README builds in a new, empty
-project outside both repositories.
+project outside these repositories.
 
 ## When a release fails
 
 - **`403 Forbidden: authentication failed`**: the `CARGO_REGISTRY_TOKEN` secret
   has expired or been revoked. Each repository has its own copy. Create a token
   on [crates.io](https://crates.io/settings/tokens) with the `publish-update`
-  scope for both crates, then set it in both. The command asks for the value, so
+  scope for all the crates above, then set it in all three. The command asks for the value, so
   it stays out of the shell history:
 
   ```bash
+  gh secret set CARGO_REGISTRY_TOKEN -R whit3rabbit/lipgloss-rs
   gh secret set CARGO_REGISTRY_TOKEN -R whit3rabbit/bubbletea-rs
   gh secret set CARGO_REGISTRY_TOKEN -R whit3rabbit/bubbles-rs
   ```
