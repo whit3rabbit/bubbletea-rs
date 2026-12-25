@@ -42,3 +42,4 @@ CLAUDE.md
 artifacts/
 
 Cargo.lock
+.syntext/
