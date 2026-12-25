@@ -55,8 +55,8 @@ jobs:
       - name: Run tests
         run: cargo test --lib --all-features
 
-      - name: Run tests (tokio runtime only)
-        run: cargo test --lib --no-default-features --features tokio-runtime
+      - name: Run tests (no default features)
+        run: cargo test --lib --no-default-features
 
   fmt:
     name: Format

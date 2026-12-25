@@ -5,8 +5,8 @@
 //! wants one bar does not need a widget crate.
 //!
 //! Nothing here draws, owns a timer or reads the clock:
-//! [`bar`](crate::progress::bar) returns a string for `view()`, and
-//! [`Rate`](crate::progress::Rate) takes the current time as an argument, so
+//! [the `bar` function](crate::progress::bar) returns a string for `view()`, and
+//! [the `Rate` type](crate::progress::Rate) takes the current time as an argument, so
 //! models stay testable without sleeping.
 //!
 //! ## Example
